@@ -11,6 +11,10 @@ val hasReleaseSigning = keystoreFile.exists() &&
     !System.getenv("SIGNING_STORE_PASSWORD").isNullOrBlank() &&
     !System.getenv("SIGNING_KEY_ALIAS").isNullOrBlank() &&
     !System.getenv("SIGNING_KEY_PASSWORD").isNullOrBlank()
+val allowDebugReleaseSigning = providers.gradleProperty("allowDebugReleaseSigning")
+    .map { it.toBoolean() }
+    .orElse(false)
+    .get()
 
 android {
     namespace = "com.hachazo.app"
@@ -43,10 +47,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            signingConfig = when {
+                hasReleaseSigning -> signingConfigs.getByName("release")
+                allowDebugReleaseSigning -> signingConfigs.getByName("debug")
+                else -> null
             }
         }
         debug {

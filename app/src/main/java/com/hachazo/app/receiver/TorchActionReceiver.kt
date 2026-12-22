@@ -11,15 +11,26 @@ class TorchActionReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_TURN_OFF = "com.hachazo.app.action.TURN_OFF_TORCH"
+        const val ACTION_AUTO_SHUTOFF = "com.hachazo.app.action.AUTO_SHUTOFF_TORCH"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_TURN_OFF) {
-            val controller = TorchController(context)
-            if (controller.setTorch(false)) {
-                HapticHelper.vibrateToggle(context, false)
+        when (intent.action) {
+            ACTION_TURN_OFF -> {
+                val controller = TorchController.getInstance(context)
+                if (controller.setTorch(false)) {
+                    HapticHelper.vibrateToggle(context, false)
+                }
+                TorchNotification.sync(context, false)
             }
-            TorchNotification.sync(context, false)
+            ACTION_AUTO_SHUTOFF -> {
+                val controller = TorchController.getInstance(context)
+                val shouldVibrate = !controller.hasSyncedState || controller.isTorchOn
+                if (shouldVibrate && controller.setTorch(false)) {
+                    HapticHelper.vibrateToggle(context, false)
+                }
+                TorchNotification.sync(context, false)
+            }
         }
     }
 }

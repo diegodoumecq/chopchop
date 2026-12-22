@@ -2,8 +2,10 @@ package com.hachazo.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -69,13 +71,19 @@ class MainActivity : Activity() {
     private lateinit var txtFooterInfo: TextView
 
     private lateinit var torchController: TorchController
+    private var isRenderingOptions = false
+    private var lastAppliedStrengthLevel = -1
+
+    private val torchStateListener: (Boolean) -> Unit = {
+        runOnUiThread { renderStatus() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         setupEdgeToEdgeInsets()
 
-        torchController = TorchController(this) { renderStatus() }
+        torchController = TorchController.getInstance(this)
 
         bindViews()
         setupListeners()
@@ -90,7 +98,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        torchController.register()
+        torchController.addListener(torchStateListener)
         ChopLightService.setStateListener { runOnUiThread { renderStatus() } }
         ChopLightService.setTelemetryListener { telemetry ->
             runOnUiThread { renderTelemetry(telemetry) }
@@ -101,7 +109,7 @@ class MainActivity : Activity() {
     override fun onStop() {
         ChopLightService.setTelemetryListener(null)
         ChopLightService.setStateListener(null)
-        torchController.unregister()
+        torchController.removeListener(torchStateListener)
         super.onStop()
     }
 
@@ -203,15 +211,27 @@ class MainActivity : Activity() {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val percent = (progress + 10).coerceIn(10, 100)
                 if (fromUser) {
-                    Prefs.setBrightnessPercent(this@MainActivity, percent)
-                    torchController.applyLiveBrightness(percent)
-                    ChopLightService.refreshConfig(this@MainActivity)
+                    val level = torchController.percentToStrengthLevel(percent)
+                    if (level != lastAppliedStrengthLevel) {
+                        lastAppliedStrengthLevel = level
+                        Prefs.setBrightnessPercent(this@MainActivity, percent)
+                        torchController.applyLiveBrightness(percent)
+                    }
                 }
                 renderBrightnessLabel(percent)
             }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                val percent = ((seekBar?.progress ?: 0) + 10).coerceIn(10, 100)
+                lastAppliedStrengthLevel = torchController.percentToStrengthLevel(percent)
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                val percent = ((seekBar?.progress ?: 0) + 10).coerceIn(10, 100)
+                Prefs.setBrightnessPercent(this@MainActivity, percent)
+                torchController.applyLiveBrightness(percent)
+                torchController.requestTileUpdate()
+            }
         })
 
         btnSensLow.setOnClickListener { selectSensitivity(Sensitivity.LOW) }
@@ -228,27 +248,53 @@ class MainActivity : Activity() {
         btnShutoff10m.setOnClickListener { selectAutoShutoff(AutoShutoff.TEN_MIN) }
 
         switchPocketGuard.setOnCheckedChangeListener { _, checked ->
+            if (isRenderingOptions) return@setOnCheckedChangeListener
             Prefs.setPocketGuard(this, checked)
             ChopLightService.refreshConfig(this)
         }
         switchHaptic.setOnCheckedChangeListener { _, checked ->
+            if (isRenderingOptions) return@setOnCheckedChangeListener
             Prefs.setHapticEnabled(this, checked)
         }
         switchBoot.setOnCheckedChangeListener { _, checked ->
+            if (isRenderingOptions) return@setOnCheckedChangeListener
             Prefs.setStartOnBoot(this, checked)
         }
 
         txtBatteryStatus.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            val appDetails = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null)
+            )
+            val batteryFallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            openSettingsSafely(appDetails, batteryFallback)
         }
 
         txtHideListenerNotif.setOnClickListener {
             ChopLightService.ensureListenerChannel(this)
-            val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            val channelIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
                 putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                 putExtra(Settings.EXTRA_CHANNEL_ID, ChopLightService.LISTENER_CHANNEL_ID)
             }
-            startActivity(intent)
+            val appNotifFallback = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            }
+            openSettingsSafely(channelIntent, appNotifFallback)
+        }
+    }
+
+    private fun openSettingsSafely(primary: Intent, fallback: Intent? = null) {
+        try {
+            startActivity(primary)
+        } catch (_: ActivityNotFoundException) {
+            if (fallback != null) {
+                try {
+                    startActivity(fallback)
+                    return
+                } catch (_: ActivityNotFoundException) {
+                }
+            }
+            Toast.makeText(this, R.string.settings_open_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -426,9 +472,14 @@ class MainActivity : Activity() {
     }
 
     private fun renderOptions() {
-        switchPocketGuard.isChecked = Prefs.isPocketGuard(this)
-        switchHaptic.isChecked = Prefs.isHapticEnabled(this)
-        switchBoot.isChecked = Prefs.isStartOnBoot(this)
+        isRenderingOptions = true
+        try {
+            switchPocketGuard.isChecked = Prefs.isPocketGuard(this)
+            switchHaptic.isChecked = Prefs.isHapticEnabled(this)
+            switchBoot.isChecked = Prefs.isStartOnBoot(this)
+        } finally {
+            isRenderingOptions = false
+        }
 
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         val exempt = pm.isIgnoringBatteryOptimizations(packageName)

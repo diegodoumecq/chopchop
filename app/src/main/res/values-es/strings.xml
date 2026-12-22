@@ -10,6 +10,7 @@
     <string name="status_torch_off">Linterna APAGADA</string>
     <string name="status_no_flash">No se detectó flash en este dispositivo</string>
     <string name="torch_toggle_failed">No se pudo cambiar la linterna (la cámara puede estar en uso)</string>
+    <string name="settings_open_failed">No se pudo abrir la configuración del sistema</string>
 
     <string name="sensor_info_paused">Sensores en reposo</string>
     <string name="sensor_info_linear_gyro">Sensores: Acel. lineal IMU + Giroscopio (100 Hz)</string>
@@ -49,7 +50,7 @@
     <string name="power_always">Siempre activo</string>
     <string name="power_desc_smart" formatted="false">Recomendado: consume ~0% en reposo con pantalla apagada y despierta 8 s por hardware (Significant Motion) al levantar el teléfono.</string>
     <string name="power_desc_screen_on">Solo escucha con pantalla encendida o linterna prendida. Consumo mínimo.</string>
-    <string name="power_desc_always">Mantiene el sensor a 50 Hz incluso con pantalla apagada. Respuesta instantánea, mayor consumo.</string>
+    <string name="power_desc_always">Mantiene el sensor a 100 Hz incluso con pantalla apagada. Respuesta instantánea, mayor consumo.</string>
 
     <string name="section_auto_shutoff">Apagado automático</string>
     <string name="shutoff_off">No</string>

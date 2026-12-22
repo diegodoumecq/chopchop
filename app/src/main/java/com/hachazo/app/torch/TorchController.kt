@@ -11,16 +11,32 @@ import android.service.quicksettings.TileService
 import com.hachazo.app.data.Prefs
 import com.hachazo.app.service.TorchTileService
 import com.hachazo.app.util.TorchNotification
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.math.roundToInt
 
-class TorchController(
-    context: Context,
-    private val onTorchStateChanged: ((Boolean) -> Unit)? = null
-) {
+class TorchController private constructor(context: Context) {
+
+    companion object {
+        @Volatile
+        private var instance: TorchController? = null
+
+        fun getInstance(context: Context): TorchController =
+            instance ?: synchronized(this) {
+                instance ?: TorchController(context.applicationContext).also { instance = it }
+            }
+
+        fun percentToStrengthLevel(percent: Int, maxStrengthLevel: Int): Int {
+            if (maxStrengthLevel <= 1) return 1
+            val clamped = percent.coerceIn(10, 100)
+            return ((clamped / 100.0) * maxStrengthLevel).roundToInt().coerceIn(1, maxStrengthLevel)
+        }
+    }
+
     private val appContext = context.applicationContext
     private val cameraManager = appContext.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val mainHandler = Handler(Looper.getMainLooper())
     private val cameraId: String? = findFlashCameraId()
+    private val listeners = CopyOnWriteArraySet<(Boolean) -> Unit>()
 
     val maxStrengthLevel: Int = queryMaxStrengthLevel()
     val supportsBrightness: Boolean =
@@ -30,67 +46,75 @@ class TorchController(
     var isTorchOn: Boolean = false
         private set
 
+    @Volatile
+    var hasSyncedState: Boolean = false
+        private set
+
     private var registered = false
 
     private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(camId: String, enabled: Boolean) {
-            if (camId == cameraId) {
-                isTorchOn = enabled
+            if (camId != cameraId) return
+            val changed = !hasSyncedState || isTorchOn != enabled
+            isTorchOn = enabled
+            hasSyncedState = true
+            if (changed) {
                 TorchNotification.sync(appContext, enabled)
                 requestTileUpdate()
-                onTorchStateChanged?.invoke(enabled)
+                dispatchStateChanged(enabled)
             }
+            updateCallbackRegistration()
         }
 
         override fun onTorchModeUnavailable(camId: String) {
-            if (camId == cameraId) {
-                isTorchOn = false
+            if (camId != cameraId) return
+            val changed = !hasSyncedState || isTorchOn
+            isTorchOn = false
+            hasSyncedState = true
+            if (changed) {
                 TorchNotification.sync(appContext, false)
                 requestTileUpdate()
-                onTorchStateChanged?.invoke(false)
+                dispatchStateChanged(false)
             }
+            updateCallbackRegistration()
         }
     }
 
     fun hasFlash(): Boolean = cameraId != null
 
-    fun register() {
-        if (!registered && cameraId != null) {
-            cameraManager.registerTorchCallback(torchCallback, mainHandler)
-            registered = true
-        }
+    fun addListener(listener: (Boolean) -> Unit) {
+        listeners.add(listener)
+        updateCallbackRegistration()
     }
 
-    fun unregister() {
-        if (registered) {
-            cameraManager.unregisterTorchCallback(torchCallback)
-            registered = false
-        }
+    fun removeListener(listener: (Boolean) -> Unit) {
+        listeners.remove(listener)
+        updateCallbackRegistration()
     }
 
     fun toggleTorch(): Boolean = setTorch(!isTorchOn)
 
-    fun setTorch(enabled: Boolean, brightnessPercent: Int = Prefs.getBrightnessPercent(appContext)): Boolean {
+    fun setTorch(
+        enabled: Boolean,
+        brightnessPercent: Int = Prefs.getBrightnessPercent(appContext)
+    ): Boolean {
         val id = cameraId ?: return false
-        return try {
+        val previousOn = isTorchOn
+        val wasSynced = hasSyncedState
+
+        val applied = try {
             if (enabled && supportsBrightness && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val level = percentToStrengthLevel(brightnessPercent)
                 cameraManager.turnOnTorchWithStrengthLevel(id, level)
             } else {
                 cameraManager.setTorchMode(id, enabled)
             }
-            isTorchOn = enabled
-            TorchNotification.sync(appContext, enabled)
-            requestTileUpdate()
             true
         } catch (_: Exception) {
             // Fallback to plain setTorchMode if strength level fails on a specific device
             if (enabled) {
                 try {
                     cameraManager.setTorchMode(id, true)
-                    isTorchOn = true
-                    TorchNotification.sync(appContext, true)
-                    requestTileUpdate()
                     true
                 } catch (_: Exception) {
                     false
@@ -99,6 +123,19 @@ class TorchController(
                 false
             }
         }
+
+        if (!applied) return false
+
+        isTorchOn = enabled
+        hasSyncedState = true
+        updateCallbackRegistration()
+
+        if (!wasSynced || previousOn != enabled) {
+            TorchNotification.sync(appContext, enabled)
+            requestTileUpdate()
+            dispatchStateChanged(enabled)
+        }
+        return true
     }
 
     fun applyLiveBrightness(brightnessPercent: Int): Boolean {
@@ -106,19 +143,35 @@ class TorchController(
         return setTorch(true, brightnessPercent)
     }
 
-    fun percentToStrengthLevel(percent: Int): Int {
-        if (maxStrengthLevel <= 1) return 1
-        val clamped = percent.coerceIn(10, 100)
-        return ((clamped / 100.0) * maxStrengthLevel).roundToInt().coerceIn(1, maxStrengthLevel)
-    }
+    fun percentToStrengthLevel(percent: Int): Int =
+        Companion.percentToStrengthLevel(percent, maxStrengthLevel)
 
-    private fun requestTileUpdate() {
+    fun requestTileUpdate() {
         try {
             TileService.requestListeningState(
                 appContext,
                 ComponentName(appContext, TorchTileService::class.java)
             )
         } catch (_: Exception) {
+        }
+    }
+
+    private fun dispatchStateChanged(enabled: Boolean) {
+        for (listener in listeners) {
+            listener.invoke(enabled)
+        }
+    }
+
+    @Synchronized
+    private fun updateCallbackRegistration() {
+        val shouldRegister = cameraId != null && (listeners.isNotEmpty() || isTorchOn)
+        if (shouldRegister && !registered) {
+            cameraManager.registerTorchCallback(torchCallback, mainHandler)
+            registered = true
+        } else if (!shouldRegister && registered) {
+            cameraManager.unregisterTorchCallback(torchCallback)
+            registered = false
+            hasSyncedState = false
         }
     }
 

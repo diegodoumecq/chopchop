@@ -1,5 +1,4 @@
-# Keep Services, Receivers, and Quick Settings Tile intact
+# AAPT2 automatically generates keep rules for all manifest-declared
+# Activities, Services, BroadcastReceivers, and TileServices.
+# Keep custom rules minimal so R8 can shrink and optimize private members.
 -keepattributes *Annotation*
--keepclassmembers class * extends android.app.Service { *; }
--keepclassmembers class * extends android.content.BroadcastReceiver { *; }
--keepclassmembers class * extends android.service.quicksettings.TileService { *; }

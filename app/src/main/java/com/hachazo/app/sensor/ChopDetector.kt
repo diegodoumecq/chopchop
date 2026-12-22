@@ -76,14 +76,17 @@ class ChopDetector(
     private var rawWarmupUntilMs = 0L
     private var lastRawTimeMs = 0L
 
-    // Fixed ring buffer of recent gyro samples (no per-sample allocations)
-    private val gyroCap = 32
-    private val gyroTimes = LongArray(gyroCap)
-    private val gyroAbsX = FloatArray(gyroCap)
-    private val gyroAbsY = FloatArray(gyroCap)
-    private val gyroAbsZ = FloatArray(gyroCap)
-    private var gyroHead = 0
-    private var gyroCount = 0
+    // Fixed time-bucketed sliding window of gyro peaks (Hz-independent, zero allocations)
+    private val gyroBucketMs = 10L
+    private val gyroBucketCount = ((gyroWindowMs + gyroBucketMs - 1L) / gyroBucketMs).toInt() + 2
+    private val gyroBucketIds = LongArray(gyroBucketCount) { Long.MIN_VALUE }
+    private val gyroBucketMaxX = FloatArray(gyroBucketCount)
+    private val gyroBucketMaxY = FloatArray(gyroBucketCount)
+    private val gyroBucketMaxZ = FloatArray(gyroBucketCount)
+
+    private var recentGyroMaxX = 0f
+    private var recentGyroMaxY = 0f
+    private var recentGyroMaxZ = 0f
 
     private var phase = Phase.IDLE
     private var chop1Sign = 0f
@@ -94,6 +97,9 @@ class ChopDetector(
     private var cooldownUntilMs = 0L
     private var suppressedUntilMs = 0L
 
+    private var lastCurrentAbsX = 0f
+    private var lastReportedPhase = Phase.IDLE
+    private var lastTriggeredNow = false
     private var recentPeakX = 0f
     private var recentPeakY = 0f
     private var recentPeakZ = 0f
@@ -102,26 +108,31 @@ class ChopDetector(
     private var lastRejectReason = RejectReason.NONE
     private var lastRejectTimeMs = 0L
 
-    @Volatile
-    var lastTelemetry: Telemetry = Telemetry(
-        currentAbsXMs2 = 0f,
-        recentPeakXMs2 = 0f,
-        recentPeakYMs2 = 0f,
-        recentPeakZMs2 = 0f,
-        recentPeakGyroZRadS = 0f,
-        thresholdXMs2 = thresholdXMs2,
-        phase = Phase.IDLE,
-        lastRejectReason = RejectReason.NONE,
-        triggeredNow = false
-    )
-        private set
+    /**
+     * Built lazily on read so the 100 Hz sensor hot path performs zero heap allocations
+     * when no UI telemetry listener is attached.
+     */
+    val lastTelemetry: Telemetry
+        get() = Telemetry(
+            currentAbsXMs2 = lastCurrentAbsX,
+            recentPeakXMs2 = recentPeakX,
+            recentPeakYMs2 = recentPeakY,
+            recentPeakZMs2 = recentPeakZ,
+            recentPeakGyroZRadS = recentPeakGz,
+            thresholdXMs2 = thresholdXMs2,
+            phase = lastReportedPhase,
+            lastRejectReason = lastRejectReason,
+            triggeredNow = lastTriggeredNow
+        )
 
     fun reset() {
         rawInitialized = false
         rawWarmupUntilMs = 0L
         lastRawTimeMs = 0L
-        gyroHead = 0
-        gyroCount = 0
+        gyroBucketIds.fill(Long.MIN_VALUE)
+        recentGyroMaxX = 0f
+        recentGyroMaxY = 0f
+        recentGyroMaxZ = 0f
         phase = Phase.IDLE
         chop1Sign = 0f
         chop1StartMs = 0L
@@ -136,7 +147,7 @@ class ChopDetector(
         recentPeakTimeMs = 0L
         lastRejectReason = RejectReason.NONE
         lastRejectTimeMs = 0L
-        publishTelemetry(0f, false)
+        recordTelemetryState(0f, false)
     }
 
     /**
@@ -154,16 +165,23 @@ class ChopDetector(
      * Feed a gyroscope sample in rad/s and monotonic timestamp in ms.
      */
     fun onGyroSample(gx: Float, gy: Float, gz: Float, timestampMs: Long) {
-        val idx = (gyroHead + gyroCount) % gyroCap
-        if (gyroCount == gyroCap) {
-            gyroHead = (gyroHead + 1) % gyroCap
-        } else {
-            gyroCount++
+        val bucketId = gyroBucketId(timestampMs)
+        val rem = (bucketId % gyroBucketCount).toInt()
+        val idx = if (rem < 0) rem + gyroBucketCount else rem
+        val agx = abs(gx)
+        val agy = abs(gy)
+        val agz = abs(gz)
+        val existing = gyroBucketIds[idx]
+        if (bucketId > existing) {
+            gyroBucketIds[idx] = bucketId
+            gyroBucketMaxX[idx] = agx
+            gyroBucketMaxY[idx] = agy
+            gyroBucketMaxZ[idx] = agz
+        } else if (bucketId == existing) {
+            if (agx > gyroBucketMaxX[idx]) gyroBucketMaxX[idx] = agx
+            if (agy > gyroBucketMaxY[idx]) gyroBucketMaxY[idx] = agy
+            if (agz > gyroBucketMaxZ[idx]) gyroBucketMaxZ[idx] = agz
         }
-        gyroTimes[idx] = timestampMs
-        gyroAbsX[idx] = abs(gx)
-        gyroAbsY[idx] = abs(gy)
-        gyroAbsZ[idx] = abs(gz)
     }
 
     /**
@@ -210,10 +228,10 @@ class ChopDetector(
         val ay = abs(ly)
         val az = abs(lz)
 
-        val gyroPeaks = computeRecentGyroPeaks(timestampMs)
-        val maxGx = gyroPeaks[0]
-        val maxGy = gyroPeaks[1]
-        val maxGz = gyroPeaks[2]
+        updateRecentGyroPeaks(timestampMs)
+        val maxGx = recentGyroMaxX
+        val maxGy = recentGyroMaxY
+        val maxGz = recentGyroMaxZ
 
         // Decay UI display peaks every 1.5s
         if (timestampMs - recentPeakTimeMs > 1500L) {
@@ -234,7 +252,7 @@ class ChopDetector(
 
         if (timestampMs < suppressedUntilMs || timestampMs < cooldownUntilMs) {
             clearGestureState()
-            publishTelemetry(ax, false, overridePhase = Phase.COOLDOWN)
+            recordTelemetryState(ax, false, overridePhase = Phase.COOLDOWN)
             return false
         }
 
@@ -244,27 +262,14 @@ class ChopDetector(
 
         when (phase) {
             Phase.IDLE -> {
-                if (ax >= threshold) {
-                    val reject = validateChopStroke(ax, ay, az, maxGx, maxGy, maxGz)
-                    if (reject == RejectReason.NONE) {
-                        chop1Sign = sign(lx)
-                        chop1StartMs = timestampMs
-                        lastRejectReason = RejectReason.NONE
-                        phase = Phase.CHOP1_WAIT_BRAKE
-                    } else {
-                        recordReject(reject, timestampMs)
-                    }
-                } else if (az >= threshold && az > ax * 1.3f) {
-                    recordReject(RejectReason.WRONG_AXIS_Z, timestampMs)
-                } else if (ay >= threshold && ay > ax * 1.3f) {
-                    recordReject(RejectReason.WRONG_AXIS_Y, timestampMs)
-                }
+                tryStartChop1(lx, ax, ay, az, maxGx, maxGy, maxGz, threshold, timestampMs)
             }
 
             Phase.CHOP1_WAIT_BRAKE -> {
                 val elapsed = timestampMs - chop1StartMs
                 if (elapsed > maxBrakeMs) {
                     clearGestureState()
+                    tryStartChop1(lx, ax, ay, az, maxGx, maxGy, maxGz, threshold, timestampMs)
                 } else if (elapsed >= minBrakeMs &&
                     lx * chop1Sign < 0f &&
                     ax >= brakeThreshold &&
@@ -280,12 +285,7 @@ class ChopDetector(
                 val sinceBrake = timestampMs - chop1BrakeMs
                 if (sinceChop1 > maxDoubleChopWindowMs) {
                     clearGestureState()
-                    // Re-evaluate this sample as a fresh Chop 1 if strong enough
-                    if (ax >= threshold && validateChopStroke(ax, ay, az, maxGx, maxGy, maxGz) == RejectReason.NONE) {
-                        chop1Sign = sign(lx)
-                        chop1StartMs = timestampMs
-                        phase = Phase.CHOP1_WAIT_BRAKE
-                    }
+                    tryStartChop1(lx, ax, ay, az, maxGx, maxGy, maxGz, threshold, timestampMs)
                 } else if (sinceBrake >= minBetweenBrakeAndChop2Ms &&
                     lx * chop1Sign > 0f &&
                     ax >= threshold * secondStrokeRatio
@@ -305,6 +305,7 @@ class ChopDetector(
                 val sinceChop1 = timestampMs - chop1StartMs
                 if (sinceChop2 > maxBrakeMs || sinceChop1 > maxDoubleChopWindowMs + maxBrakeMs) {
                     clearGestureState()
+                    tryStartChop1(lx, ax, ay, az, maxGx, maxGy, maxGz, threshold, timestampMs)
                 } else if (sinceChop2 >= minBrakeMs &&
                     lx * chop1Sign < 0f &&
                     ax >= brakeThreshold &&
@@ -322,8 +323,36 @@ class ChopDetector(
             }
         }
 
-        publishTelemetry(ax, triggered, overridePhase = if (triggered) Phase.COOLDOWN else phase)
+        recordTelemetryState(ax, triggered, overridePhase = if (triggered) Phase.COOLDOWN else phase)
         return triggered
+    }
+
+    private fun tryStartChop1(
+        lx: Float,
+        ax: Float,
+        ay: Float,
+        az: Float,
+        maxGx: Float,
+        maxGy: Float,
+        maxGz: Float,
+        threshold: Float,
+        timestampMs: Long
+    ) {
+        if (ax >= threshold) {
+            val reject = validateChopStroke(ax, ay, az, maxGx, maxGy, maxGz)
+            if (reject == RejectReason.NONE) {
+                chop1Sign = sign(lx)
+                chop1StartMs = timestampMs
+                lastRejectReason = RejectReason.NONE
+                phase = Phase.CHOP1_WAIT_BRAKE
+            } else {
+                recordReject(reject, timestampMs)
+            }
+        } else if (az >= threshold && az > ax * 1.3f) {
+            recordReject(RejectReason.WRONG_AXIS_Z, timestampMs)
+        } else if (ay >= threshold && ay > ax * 1.3f) {
+            recordReject(RejectReason.WRONG_AXIS_Y, timestampMs)
+        }
     }
 
     private fun validateChopStroke(
@@ -345,21 +374,31 @@ class ChopDetector(
         return RejectReason.NONE
     }
 
-    private fun computeRecentGyroPeaks(nowMs: Long): FloatArray {
+    private fun updateRecentGyroPeaks(nowMs: Long) {
+        val maxBucketId = gyroBucketId(nowMs)
+        val minBucketId = gyroBucketId(nowMs - gyroWindowMs)
         var mx = 0f
         var my = 0f
         var mz = 0f
-        for (i in 0 until gyroCount) {
-            val idx = (gyroHead + i) % gyroCap
-            val age = nowMs - gyroTimes[idx]
-            if (age in 0L..gyroWindowMs) {
-                if (gyroAbsX[idx] > mx) mx = gyroAbsX[idx]
-                if (gyroAbsY[idx] > my) my = gyroAbsY[idx]
-                if (gyroAbsZ[idx] > mz) mz = gyroAbsZ[idx]
+        for (i in 0 until gyroBucketCount) {
+            val id = gyroBucketIds[i]
+            if (id in minBucketId..maxBucketId) {
+                if (gyroBucketMaxX[i] > mx) mx = gyroBucketMaxX[i]
+                if (gyroBucketMaxY[i] > my) my = gyroBucketMaxY[i]
+                if (gyroBucketMaxZ[i] > mz) mz = gyroBucketMaxZ[i]
             }
         }
-        return floatArrayOf(mx, my, mz)
+        recentGyroMaxX = mx
+        recentGyroMaxY = my
+        recentGyroMaxZ = mz
     }
+
+    private fun gyroBucketId(timestampMs: Long): Long =
+        if (timestampMs >= 0L) {
+            timestampMs / gyroBucketMs
+        } else {
+            (timestampMs - gyroBucketMs + 1L) / gyroBucketMs
+        }
 
     private fun recordReject(reason: RejectReason, timestampMs: Long) {
         lastRejectReason = reason
@@ -374,21 +413,13 @@ class ChopDetector(
         chop2StartMs = 0L
     }
 
-    private fun publishTelemetry(
+    private fun recordTelemetryState(
         currentAbsX: Float,
         triggered: Boolean,
         overridePhase: Phase = phase
     ) {
-        lastTelemetry = Telemetry(
-            currentAbsXMs2 = currentAbsX,
-            recentPeakXMs2 = recentPeakX,
-            recentPeakYMs2 = recentPeakY,
-            recentPeakZMs2 = recentPeakZ,
-            recentPeakGyroZRadS = recentPeakGz,
-            thresholdXMs2 = thresholdXMs2,
-            phase = overridePhase,
-            lastRejectReason = lastRejectReason,
-            triggeredNow = triggered
-        )
+        lastCurrentAbsX = currentAbsX
+        lastReportedPhase = overridePhase
+        lastTriggeredNow = triggered
     }
 }

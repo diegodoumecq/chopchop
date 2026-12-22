@@ -11,42 +11,52 @@ import com.hachazo.app.util.HapticHelper
 
 class TorchTileService : TileService() {
 
-    private var torchController: TorchController? = null
+    private lateinit var torchController: TorchController
+
+    private val torchListener: (Boolean) -> Unit = { updateTile() }
+
+    override fun onCreate() {
+        super.onCreate()
+        torchController = TorchController.getInstance(this)
+    }
 
     override fun onStartListening() {
         super.onStartListening()
-        if (torchController == null) {
-            torchController = TorchController(this) { updateTile() }
-        }
-        torchController?.register()
+        torchController.addListener(torchListener)
         updateTile()
     }
 
     override fun onStopListening() {
-        torchController?.unregister()
+        torchController.removeListener(torchListener)
         super.onStopListening()
     }
 
     override fun onClick() {
         super.onClick()
-        val controller = torchController ?: TorchController(this).also { torchController = it }
-        if (controller.toggleTorch()) {
-            HapticHelper.vibrateToggle(this, controller.isTorchOn)
+        if (!::torchController.isInitialized) {
+            torchController = TorchController.getInstance(this)
+        }
+        val wasOn = if (torchController.hasSyncedState) {
+            torchController.isTorchOn
+        } else {
+            qsTile?.state == Tile.STATE_ACTIVE
+        }
+        if (torchController.setTorch(!wasOn)) {
+            HapticHelper.vibrateToggle(this, torchController.isTorchOn)
         }
         updateTile()
     }
 
     private fun updateTile() {
         val tile = qsTile ?: return
-        val controller = torchController
-        if (controller == null || !controller.hasFlash()) {
+        if (!::torchController.isInitialized || !torchController.hasFlash()) {
             tile.state = Tile.STATE_UNAVAILABLE
         } else {
-            tile.state = if (controller.isTorchOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            tile.state = if (torchController.isTorchOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         }
         tile.label = getString(R.string.tile_label)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (controller != null && controller.isTorchOn && controller.supportsBrightness) {
+            tile.subtitle = if (::torchController.isInitialized && torchController.isTorchOn && torchController.supportsBrightness) {
                 "${Prefs.getBrightnessPercent(this)}%"
             } else {
                 null

@@ -169,4 +169,112 @@ class ChopDetectorTest {
         assertFalse(feedRealDoubleChop(lowDetector, peakX = 14f, centrifugalY = 4f, gyroZ = 3.0f))
         assertTrue(feedRealDoubleChop(highDetector, peakX = 14f, centrifugalY = 4f, gyroZ = 3.0f))
     }
+
+    @Test
+    fun requireGyroFalseAllowsChopWithoutGyroscope() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, requireGyro = false)
+        // Zero gyro samples fed -> must still trigger on valid X-axis bipolar double chop
+        assertFalse(detector.onLinearSample(-20f, 6f, 1f, 1000L))
+        assertFalse(detector.onLinearSample(16f, 3f, 1f, 1090L))
+        assertFalse(detector.onLinearSample(-19f, 5f, 1f, 1220L))
+        assertTrue(detector.onLinearSample(16f, 3f, 1f, 1310L))
+    }
+
+    @Test
+    fun oppositeDirectionSecondChopDoesNotTrigger() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
+        // Chop 1 in -X with +X brake
+        detector.onGyroSample(0.2f, 0.2f, 5.5f, 1000L)
+        assertFalse(detector.onLinearSample(-20f, 5f, 1f, 1000L))
+        assertFalse(detector.onLinearSample(16f, 3f, 1f, 1090L))
+        assertEquals(ChopDetector.Phase.WAIT_CHOP2, detector.lastTelemetry.phase)
+
+        // Second stroke in opposite (+X) direction -> must NOT enter CHOP2_WAIT_BRAKE
+        detector.onGyroSample(0.2f, 0.2f, 5.5f, 1220L)
+        assertFalse(detector.onLinearSample(20f, 5f, 1f, 1220L))
+        assertEquals(ChopDetector.Phase.WAIT_CHOP2, detector.lastTelemetry.phase)
+        assertFalse(detector.onLinearSample(-16f, 3f, 1f, 1310L))
+    }
+
+    @Test
+    fun expiredWaitChop2ReevaluatesFreshDoubleChop() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
+        // Chop 1 + brake at t=1000..1090
+        detector.onGyroSample(0.2f, 0.2f, 5.5f, 1000L)
+        assertFalse(detector.onLinearSample(-20f, 5f, 1f, 1000L))
+        assertFalse(detector.onLinearSample(16f, 3f, 1f, 1090L))
+        assertEquals(ChopDetector.Phase.WAIT_CHOP2, detector.lastTelemetry.phase)
+
+        // Wait past maxDoubleChopWindowMs (850ms) and immediately start a fresh double chop
+        assertTrue(feedRealDoubleChop(detector, startMs = 2000L))
+    }
+
+    @Test
+    fun expiredChop1BrakeReevaluatesFreshDoubleChop() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
+        // Start Chop 1 at t=1000 without ever braking
+        detector.onGyroSample(0.2f, 0.2f, 5.5f, 1000L)
+        assertFalse(detector.onLinearSample(-20f, 5f, 1f, 1000L))
+        assertEquals(ChopDetector.Phase.CHOP1_WAIT_BRAKE, detector.lastTelemetry.phase)
+
+        // Past maxBrakeMs (280ms), a fresh double chop must be accepted immediately on its first sample
+        assertTrue(feedRealDoubleChop(detector, startMs = 1350L))
+    }
+
+    @Test
+    fun tooFastBrakeOrSecondStrokeIsIgnored() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
+        detector.onGyroSample(0.2f, 0.2f, 5.5f, 1000L)
+        assertFalse(detector.onLinearSample(-20f, 5f, 1f, 1000L))
+        // Brake at +10ms (< minBrakeMs 25ms) -> ignored, remains in CHOP1_WAIT_BRAKE
+        assertFalse(detector.onLinearSample(16f, 3f, 1f, 1010L))
+        assertEquals(ChopDetector.Phase.CHOP1_WAIT_BRAKE, detector.lastTelemetry.phase)
+
+        // Valid brake at +80ms -> WAIT_CHOP2
+        assertFalse(detector.onLinearSample(16f, 3f, 1f, 1080L))
+        assertEquals(ChopDetector.Phase.WAIT_CHOP2, detector.lastTelemetry.phase)
+
+        // Second chop at +20ms after brake (< minBetweenBrakeAndChop2Ms 45ms) -> ignored
+        assertFalse(detector.onLinearSample(-20f, 5f, 1f, 1100L))
+        assertEquals(ChopDetector.Phase.WAIT_CHOP2, detector.lastTelemetry.phase)
+    }
+
+    @Test
+    fun highFrequency400HzGyroPreservesPeakAcrossWindow() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
+
+        // Peak at t=1000 followed by 60 low-gyro samples (~400 Hz) over 150ms
+        detector.onGyroSample(0.2f, 0.2f, 6.0f, 1000L)
+        for (i in 1..60) {
+            val t = 1000L + (i * 5L) / 2L // 2.5ms spacing -> ends at t=1150L
+            detector.onGyroSample(0.1f, 0.1f, 0.2f, t)
+        }
+
+        // At t=1150L (150ms <= 180ms window), the peak from t=1000L must still be retained
+        assertFalse(detector.onLinearSample(-20f, 5f, 1f, 1150L))
+        assertEquals(ChopDetector.Phase.CHOP1_WAIT_BRAKE, detector.lastTelemetry.phase)
+        assertFalse(detector.onLinearSample(16f, 3f, 1f, 1230L))
+        assertEquals(ChopDetector.Phase.WAIT_CHOP2, detector.lastTelemetry.phase)
+
+        // Second chop also preceded by a 400 Hz burst
+        detector.onGyroSample(0.2f, 0.2f, 6.0f, 1300L)
+        for (i in 1..48) {
+            val t = 1300L + (i * 5L) / 2L // ends at t=1420L (120ms <= 180ms)
+            detector.onGyroSample(0.1f, 0.1f, 0.2f, t)
+        }
+        assertFalse(detector.onLinearSample(-19f, 5f, 1f, 1420L))
+        assertEquals(ChopDetector.Phase.CHOP2_WAIT_BRAKE, detector.lastTelemetry.phase)
+        assertTrue(detector.onLinearSample(16f, 3f, 1f, 1500L))
+    }
+
+    @Test
+    fun expiredGyroBucketOutsideWindowIsIgnored() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
+        detector.onGyroSample(0.2f, 0.2f, 6.5f, 1000L)
+
+        // 250ms later (> 180ms window), the old gyro peak must have expired
+        assertFalse(detector.onLinearSample(-20f, 5f, 1f, 1250L))
+        assertEquals(ChopDetector.Phase.IDLE, detector.lastTelemetry.phase)
+        assertEquals(ChopDetector.RejectReason.LOW_GYRO_Z, detector.lastTelemetry.lastRejectReason)
+    }
 }

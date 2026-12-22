@@ -1,5 +1,6 @@
 package com.hachazo.app.service
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,6 +30,7 @@ import com.hachazo.app.MainActivity
 import com.hachazo.app.R
 import com.hachazo.app.data.PowerMode
 import com.hachazo.app.data.Prefs
+import com.hachazo.app.receiver.TorchActionReceiver
 import com.hachazo.app.sensor.ChopDetector
 import com.hachazo.app.torch.TorchController
 import com.hachazo.app.util.HapticHelper
@@ -38,14 +40,14 @@ class ChopLightService : Service(), SensorEventListener {
     companion object {
         const val ACTION_START = "com.hachazo.app.action.START"
         const val ACTION_STOP = "com.hachazo.app.action.STOP"
-        const val ACTION_TOGGLE_TORCH = "com.hachazo.app.action.TOGGLE_TORCH"
         const val ACTION_REFRESH_CONFIG = "com.hachazo.app.action.REFRESH_CONFIG"
 
         const val LISTENER_CHANNEL_ID = "hachazo_listener_v1"
         private const val NOTIFICATION_ID = 1001
+        private const val REQ_AUTO_SHUTOFF = 12
         private const val MOTION_SAMPLING_US = 10_000 // 100 Hz for sharp accel->brake chop capture
         private const val SMART_WAKE_WINDOW_MS = 8_000L
-        private const val TORCH_ACTIVE_WAKELOCK_MS = 10 * 60 * 1000L
+        private const val TORCH_ACTIVE_WAKELOCK_MS = 30 * 60 * 1000L
         private const val ALWAYS_ON_WAKELOCK_MS = 12 * 60 * 60 * 1000L
         private const val HAPTIC_SUPPRESS_MS = 350L
         private const val PROXIMITY_NEAR_CM = 5.0f
@@ -93,26 +95,40 @@ class ChopLightService : Service(), SensorEventListener {
             telemetryListener = listener
         }
 
-        fun start(context: Context) {
+        fun start(context: Context): Boolean {
             val intent = Intent(context, ChopLightService::class.java).setAction(ACTION_START)
-            ContextCompat.startForegroundService(context, intent)
+            return try {
+                ContextCompat.startForegroundService(context, intent)
+                true
+            } catch (_: RuntimeException) {
+                false
+            }
         }
 
         fun stop(context: Context) {
+            Prefs.setServiceEnabled(context, false)
+            if (!isRunning) return
             val intent = Intent(context, ChopLightService::class.java).setAction(ACTION_STOP)
-            context.startService(intent)
+            try {
+                context.startService(intent)
+            } catch (_: RuntimeException) {
+                context.stopService(Intent(context, ChopLightService::class.java))
+            }
         }
 
         fun refreshConfig(context: Context) {
             if (!isRunning) return
             val intent = Intent(context, ChopLightService::class.java).setAction(ACTION_REFRESH_CONFIG)
-            context.startService(intent)
+            try {
+                context.startService(intent)
+            } catch (_: RuntimeException) {
+            }
         }
     }
 
     private lateinit var sensorManager: SensorManager
     private lateinit var powerManager: PowerManager
-    private lateinit var notificationManager: NotificationManager
+    private lateinit var alarmManager: AlarmManager
     private lateinit var torchController: TorchController
 
     private var motionSensor: Sensor? = null
@@ -135,18 +151,27 @@ class ChopLightService : Service(), SensorEventListener {
 
     private val smartWakeTimeoutRunnable = Runnable {
         smartWakeActiveUntilMs = 0L
-        releaseWakeLock()
         updateSensorSubscriptions()
     }
 
     private val autoShutoffRunnable = Runnable {
-        if (torchController.isTorchOn) {
-            torchController.setTorch(false)
+        if (torchController.isTorchOn && torchController.setTorch(false)) {
             HapticHelper.vibrateToggle(this, false)
-            updateNotification()
-            stateListener?.invoke()
+        }
+    }
+
+    private val torchStateListener: (Boolean) -> Unit = { enabled ->
+        if (enabled) {
+            smartWakeActiveUntilMs = 0L
+            mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
+            scheduleAutoShutoff()
+        } else {
+            cancelAutoShutoff()
+        }
+        if (isRunning) {
             updateSensorSubscriptions()
         }
+        stateListener?.invoke()
     }
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -156,7 +181,6 @@ class ChopLightService : Service(), SensorEventListener {
                     isScreenOn = true
                     smartWakeActiveUntilMs = 0L
                     mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
-                    releaseWakeLock()
                     updateSensorSubscriptions()
                 }
                 Intent.ACTION_SCREEN_OFF -> {
@@ -174,7 +198,6 @@ class ChopLightService : Service(), SensorEventListener {
             sigMotionArmed = false
             if (!isRunning) return
             if (!isScreenOn && Prefs.getPowerMode(this@ChopLightService) == PowerMode.SMART_WAKE) {
-                acquireTimedWakeLock(SMART_WAKE_WINDOW_MS + 500L)
                 smartWakeActiveUntilMs = SystemClock.elapsedRealtime() + SMART_WAKE_WINDOW_MS
                 mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
                 mainHandler.postDelayed(smartWakeTimeoutRunnable, SMART_WAKE_WINDOW_MS)
@@ -187,8 +210,8 @@ class ChopLightService : Service(), SensorEventListener {
         super.onCreate()
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
         isScreenOn = powerManager.isInteractive
-        notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
         val linear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
         if (linear != null) {
@@ -210,21 +233,10 @@ class ChopLightService : Service(), SensorEventListener {
             setReferenceCounted(false)
         }
 
-        torchController = TorchController(this) { enabled ->
-            if (enabled) {
-                scheduleAutoShutoff()
-            } else {
-                cancelAutoShutoff()
-            }
-            if (isRunning) {
-                updateNotification()
-                updateSensorSubscriptions()
-            }
-            stateListener?.invoke()
-        }
-        torchController.register()
+        torchController = TorchController.getInstance(this)
+        torchController.addListener(torchStateListener)
 
-        createNotificationChannel()
+        ensureListenerChannel(this)
         registerScreenReceiver()
         applyPreferences()
     }
@@ -236,31 +248,28 @@ class ChopLightService : Service(), SensorEventListener {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_TOGGLE_TORCH -> {
-                ensureForeground()
-                val next = !torchController.isTorchOn
-                if (torchController.setTorch(next)) {
-                    chopDetector.suppressFor(SystemClock.elapsedRealtime(), HAPTIC_SUPPRESS_MS)
-                    HapticHelper.vibrateToggle(this, next)
-                    if (next) scheduleAutoShutoff() else cancelAutoShutoff()
-                }
-                updateNotification()
-                updateSensorSubscriptions()
-                return START_STICKY
-            }
             ACTION_REFRESH_CONFIG -> {
-                ensureForeground()
+                if (!ensureForeground()) return START_NOT_STICKY
                 applyPreferences()
                 if (torchController.isTorchOn) {
-                    torchController.applyLiveBrightness(Prefs.getBrightnessPercent(this))
                     scheduleAutoShutoff()
                 }
                 updateSensorSubscriptions()
                 return START_STICKY
             }
+            null -> {
+                if (!Prefs.isServiceEnabled(this)) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                if (!ensureForeground()) return START_NOT_STICKY
+                applyPreferences()
+                updateSensorSubscriptions()
+                return START_STICKY
+            }
             else -> {
                 Prefs.setServiceEnabled(this, true)
-                ensureForeground()
+                if (!ensureForeground()) return START_NOT_STICKY
                 applyPreferences()
                 updateSensorSubscriptions()
                 return START_STICKY
@@ -280,7 +289,7 @@ class ChopLightService : Service(), SensorEventListener {
             unregisterReceiver(screenReceiver)
         } catch (_: Exception) {
         }
-        torchController.unregister()
+        torchController.removeListener(torchStateListener)
         stateListener?.invoke()
         super.onDestroy()
     }
@@ -345,25 +354,6 @@ class ChopLightService : Service(), SensorEventListener {
         if (torchController.setTorch(nextState)) {
             chopDetector.suppressFor(sampleMs, HAPTIC_SUPPRESS_MS)
             HapticHelper.vibrateToggle(this, nextState)
-            if (nextState) {
-                scheduleAutoShutoff()
-            } else {
-                cancelAutoShutoff()
-            }
-            updateNotification()
-            stateListener?.invoke()
-
-            if (nextState && !isScreenOn && Prefs.getPowerMode(this) != PowerMode.ALWAYS_ON) {
-                smartWakeActiveUntilMs = 0L
-                mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
-                val lockMs = maxOf(TORCH_ACTIVE_WAKELOCK_MS, Prefs.getAutoShutoff(this).durationMs + 5_000L)
-                acquireTimedWakeLock(lockMs)
-            } else if (!nextState && !isScreenOn && Prefs.getPowerMode(this) != PowerMode.ALWAYS_ON) {
-                smartWakeActiveUntilMs = 0L
-                mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
-                releaseWakeLock()
-            }
-            updateSensorSubscriptions()
         }
     }
 
@@ -372,15 +362,31 @@ class ChopLightService : Service(), SensorEventListener {
         val delayMs = Prefs.getAutoShutoff(this).durationMs
         if (delayMs > 0L) {
             mainHandler.postDelayed(autoShutoffRunnable, delayMs)
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + delayMs,
+                autoShutoffPendingIntent()
+            )
         }
     }
 
     private fun cancelAutoShutoff() {
         mainHandler.removeCallbacks(autoShutoffRunnable)
+        alarmManager.cancel(autoShutoffPendingIntent())
     }
 
-    private fun ensureForeground() {
-        if (!isRunning) {
+    private fun autoShutoffPendingIntent(): PendingIntent =
+        PendingIntent.getBroadcast(
+            this,
+            REQ_AUTO_SHUTOFF,
+            Intent(this, TorchActionReceiver::class.java)
+                .setAction(TorchActionReceiver.ACTION_AUTO_SHUTOFF),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+    private fun ensureForeground(): Boolean {
+        if (isRunning) return true
+        return try {
             val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             } else {
@@ -389,6 +395,11 @@ class ChopLightService : Service(), SensorEventListener {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), fgsType)
             isRunning = true
             stateListener?.invoke()
+            true
+        } catch (_: RuntimeException) {
+            isRunning = false
+            stopSelf()
+            false
         }
     }
 
@@ -402,7 +413,8 @@ class ChopLightService : Service(), SensorEventListener {
         val screenOn = isScreenOn
         val torchOn = torchController.isTorchOn
         val powerMode = Prefs.getPowerMode(this)
-        val inSmartWakeWindow = SystemClock.elapsedRealtime() < smartWakeActiveUntilMs
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val inSmartWakeWindow = nowElapsed < smartWakeActiveUntilMs
 
         val shouldListenMotion = when {
             screenOn -> true
@@ -421,19 +433,35 @@ class ChopLightService : Service(), SensorEventListener {
                 unregisterProximity()
                 isProximityNear = false
             }
-            if (!screenOn && powerMode == PowerMode.ALWAYS_ON) {
-                acquireTimedWakeLock(ALWAYS_ON_WAKELOCK_MS)
-            }
         } else {
             unregisterMotionSensors()
             unregisterProximity()
             isProximityNear = false
-            releaseWakeLock()
             if (!screenOn && powerMode == PowerMode.SMART_WAKE && significantMotion != null) {
                 armSignificantMotion()
             } else {
                 cancelSignificantMotion()
             }
+        }
+
+        // Single source of truth for WakeLock ownership
+        when {
+            screenOn -> releaseWakeLock()
+            powerMode == PowerMode.ALWAYS_ON -> acquireTimedWakeLock(ALWAYS_ON_WAKELOCK_MS)
+            torchOn -> {
+                val shutoffMs = Prefs.getAutoShutoff(this).durationMs
+                val lockMs = if (shutoffMs > 0L) {
+                    shutoffMs + 10_000L
+                } else {
+                    TORCH_ACTIVE_WAKELOCK_MS
+                }
+                acquireTimedWakeLock(lockMs)
+            }
+            powerMode == PowerMode.SMART_WAKE && inSmartWakeWindow -> {
+                val remainingMs = (smartWakeActiveUntilMs - nowElapsed).coerceAtLeast(500L)
+                acquireTimedWakeLock(remainingMs + 500L)
+            }
+            else -> releaseWakeLock()
         }
     }
 
@@ -474,7 +502,7 @@ class ChopLightService : Service(), SensorEventListener {
             proximityRegistered = sensorManager.registerListener(
                 this,
                 sensor,
-                SensorManager.SENSOR_DELAY_NORMAL
+                SensorManager.SENSOR_DELAY_FASTEST
             )
         }
     }
@@ -527,14 +555,6 @@ class ChopLightService : Service(), SensorEventListener {
             @Suppress("DEPRECATION")
             registerReceiver(screenReceiver, filter)
         }
-    }
-
-    private fun createNotificationChannel() {
-        ensureListenerChannel(this)
-    }
-
-    private fun updateNotification() {
-        notificationManager.notify(NOTIFICATION_ID, buildNotification())
     }
 
     private fun buildNotification(): Notification {

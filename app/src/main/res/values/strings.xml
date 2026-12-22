@@ -10,6 +10,7 @@
     <string name="status_torch_off">Flashlight is OFF</string>
     <string name="status_no_flash">No camera flash detected on this device</string>
     <string name="torch_toggle_failed">Unable to toggle flashlight (camera may be in use)</string>
+    <string name="settings_open_failed">Unable to open system settings on this device</string>
 
     <string name="sensor_info_paused">Sensors idle</string>
     <string name="sensor_info_linear_gyro">Sensors: IMU Linear Accel + Gyroscope (100 Hz)</string>
@@ -49,7 +50,7 @@
     <string name="power_always">Always On</string>
     <string name="power_desc_smart" formatted="false">Recommended: sleeps at ~0% drain when screen is off, wakes for 8 s via hardware Significant Motion when you pick up the phone.</string>
     <string name="power_desc_screen_on">Only listens while screen is on or flashlight is lit. Minimal battery usage.</string>
-    <string name="power_desc_always">Keeps 50 Hz motion listener active even with screen off. Instant response anytime, higher battery usage.</string>
+    <string name="power_desc_always">Keeps 100 Hz motion listener active even with screen off. Instant response anytime, higher battery usage.</string>
 
     <string name="section_auto_shutoff">Auto-Shutoff Timer</string>
     <string name="shutoff_off">Off</string>
