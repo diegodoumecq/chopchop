@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a gesture, flashlight, battery, or update issue
+about: Report a gesture, flashlight, or battery issue
 title: "[Bug] "
 labels: bug
 ---

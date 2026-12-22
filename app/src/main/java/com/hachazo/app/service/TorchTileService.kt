@@ -49,7 +49,7 @@ class TorchTileService : TileService() {
 
     private fun updateTile() {
         val tile = qsTile ?: return
-        if (!::torchController.isInitialized || !torchController.hasFlash()) {
+        if (!::torchController.isInitialized || !torchController.hasTorch()) {
             tile.state = Tile.STATE_UNAVAILABLE
         } else {
             tile.state = if (torchController.isTorchOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE

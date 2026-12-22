@@ -35,7 +35,7 @@ class TorchController private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val cameraManager = appContext.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val cameraId: String? = findFlashCameraId()
+    private val cameraId: String? = findTorchCameraId()
     private val listeners = CopyOnWriteArraySet<(Boolean) -> Unit>()
 
     val maxStrengthLevel: Int = queryMaxStrengthLevel()
@@ -80,7 +80,7 @@ class TorchController private constructor(context: Context) {
         }
     }
 
-    fun hasFlash(): Boolean = cameraId != null
+    fun hasTorch(): Boolean = cameraId != null
 
     fun addListener(listener: (Boolean) -> Unit) {
         listeners.add(listener)
@@ -186,7 +186,7 @@ class TorchController private constructor(context: Context) {
         }
     }
 
-    private fun findFlashCameraId(): String? {
+    private fun findTorchCameraId(): String? {
         return try {
             var fallbackId: String? = null
             for (id in cameraManager.cameraIdList) {

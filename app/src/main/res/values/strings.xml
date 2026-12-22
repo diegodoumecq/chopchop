@@ -8,7 +8,7 @@
     <string name="status_service_stopped">Chop listener paused</string>
     <string name="status_torch_on">Flashlight is ON</string>
     <string name="status_torch_off">Flashlight is OFF</string>
-    <string name="status_no_flash">No camera flash detected on this device</string>
+    <string name="status_no_torch">No camera flash detected on this device</string>
     <string name="torch_toggle_failed">Unable to toggle flashlight (camera may be in use)</string>
     <string name="settings_open_failed">Unable to open system settings on this device</string>
 
@@ -19,14 +19,14 @@
 
     <string name="btn_start_listener">Enable Chop Listener</string>
     <string name="btn_stop_listener">Pause Chop Listener</string>
-    <string name="btn_turn_on_flash">Turn On</string>
-    <string name="btn_turn_off_flash">Turn Off</string>
+    <string name="btn_turn_on_torch">Turn On</string>
+    <string name="btn_turn_off_torch">Turn Off</string>
 
     <string name="section_brightness">LED Brightness</string>
     <string name="brightness_value_format">%1$d%% (level %2$d/%3$d)</string>
     <string name="brightness_hint">Applies to chop gesture and Quick Settings tile. Adjusts live while lit.</string>
 
-    <string name="section_gesture">Chop Sensitivity &amp; Live Test</string>
+    <string name="section_sensitivity">Chop Sensitivity &amp; Live Test</string>
     <string name="sensitivity_low">Low</string>
     <string name="sensitivity_medium">Medium</string>
     <string name="sensitivity_high">High</string>
@@ -62,25 +62,25 @@
     <string name="section_options">Behavior</string>
     <string name="opt_pocket_guard">Pocket guard</string>
     <string name="opt_pocket_guard_desc">Block turning on when proximity sensor is covered</string>
-    <string name="opt_vibrate">Haptic feedback</string>
-    <string name="opt_vibrate_desc">Double pulse on ON, single short click on OFF</string>
+    <string name="opt_haptic">Haptic feedback</string>
+    <string name="opt_haptic_desc">Double pulse on ON, single short click on OFF</string>
     <string name="opt_boot">Start on boot</string>
     <string name="opt_boot_desc">Resume listener automatically after phone restarts</string>
     <string name="battery_exempt_ok">Battery usage: Unrestricted (OK for background)</string>
     <string name="battery_exempt_hint">Battery usage: Restricted/Optimized (tap to set Unrestricted in GrapheneOS)</string>
-    <string name="btn_hide_listener_notif">Hide persistent listener notification (tap to disable channel in Android settings)</string>
+    <string name="listener_notif_hide_hint">Hide persistent listener notification (tap to disable channel in Android settings)</string>
 
     <string name="footer_offline_format">Hachazo v%1$s • 100%% offline • Zero network permissions</string>
 
-    <string name="notif_channel_name">Background Chop Listener</string>
-    <string name="notif_channel_desc">Minimized service notification required by Android; safe to turn off here without stopping chop detection</string>
-    <string name="notif_title_active">Hachazo active</string>
-    <string name="notif_text_waiting">Double-chop to toggle flashlight</string>
-    <string name="notif_action_stop">Pause</string>
+    <string name="notif_listener_channel_name">Background Chop Listener</string>
+    <string name="notif_listener_channel_desc">Minimized service notification required by Android; safe to turn off here without stopping chop detection</string>
+    <string name="notif_listener_title">Hachazo active</string>
+    <string name="notif_listener_text">Double-chop to toggle flashlight</string>
+    <string name="notif_listener_action_stop">Pause</string>
 
     <string name="notif_torch_channel_name">Active Flashlight</string>
     <string name="notif_torch_channel_desc">Shown only while the flashlight is turned on</string>
     <string name="notif_torch_title">Flashlight is ON</string>
     <string name="notif_torch_text">Double-chop or tap Turn Off to switch off</string>
-    <string name="notif_action_turn_off">Turn Off</string>
+    <string name="notif_torch_action_turn_off">Turn Off</string>
 </resources>

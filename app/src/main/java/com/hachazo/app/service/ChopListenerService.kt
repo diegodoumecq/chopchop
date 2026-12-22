@@ -35,7 +35,7 @@ import com.hachazo.app.sensor.ChopDetector
 import com.hachazo.app.torch.TorchController
 import com.hachazo.app.util.HapticHelper
 
-class ChopLightService : Service(), SensorEventListener {
+class ChopListenerService : Service(), SensorEventListener {
 
     companion object {
         const val ACTION_START = "com.hachazo.app.action.START"
@@ -53,14 +53,14 @@ class ChopLightService : Service(), SensorEventListener {
         private const val PROXIMITY_NEAR_CM = 5.0f
 
         fun ensureListenerChannel(context: Context) {
-            val appCtx = context.applicationContext
-            val nm = appCtx.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            val appContext = context.applicationContext
+            val nm = appContext.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 LISTENER_CHANNEL_ID,
-                appCtx.getString(R.string.notif_channel_name),
+                appContext.getString(R.string.notif_listener_channel_name),
                 NotificationManager.IMPORTANCE_MIN
             ).apply {
-                description = appCtx.getString(R.string.notif_channel_desc)
+                description = appContext.getString(R.string.notif_listener_channel_desc)
                 setShowBadge(false)
                 enableLights(false)
                 enableVibration(false)
@@ -96,7 +96,7 @@ class ChopLightService : Service(), SensorEventListener {
         }
 
         fun start(context: Context): Boolean {
-            val intent = Intent(context, ChopLightService::class.java).setAction(ACTION_START)
+            val intent = Intent(context, ChopListenerService::class.java).setAction(ACTION_START)
             return try {
                 ContextCompat.startForegroundService(context, intent)
                 true
@@ -108,17 +108,17 @@ class ChopLightService : Service(), SensorEventListener {
         fun stop(context: Context) {
             Prefs.setServiceEnabled(context, false)
             if (!isRunning) return
-            val intent = Intent(context, ChopLightService::class.java).setAction(ACTION_STOP)
+            val intent = Intent(context, ChopListenerService::class.java).setAction(ACTION_STOP)
             try {
                 context.startService(intent)
             } catch (_: RuntimeException) {
-                context.stopService(Intent(context, ChopLightService::class.java))
+                context.stopService(Intent(context, ChopListenerService::class.java))
             }
         }
 
         fun refreshConfig(context: Context) {
             if (!isRunning) return
-            val intent = Intent(context, ChopLightService::class.java).setAction(ACTION_REFRESH_CONFIG)
+            val intent = Intent(context, ChopListenerService::class.java).setAction(ACTION_REFRESH_CONFIG)
             try {
                 context.startService(intent)
             } catch (_: RuntimeException) {
@@ -197,7 +197,7 @@ class ChopLightService : Service(), SensorEventListener {
         override fun onTrigger(event: TriggerEvent?) {
             sigMotionArmed = false
             if (!isRunning) return
-            if (!isScreenOn && Prefs.getPowerMode(this@ChopLightService) == PowerMode.SMART_WAKE) {
+            if (!isScreenOn && Prefs.getPowerMode(this@ChopListenerService) == PowerMode.SMART_WAKE) {
                 smartWakeActiveUntilMs = SystemClock.elapsedRealtime() + SMART_WAKE_WINDOW_MS
                 mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
                 mainHandler.postDelayed(smartWakeTimeoutRunnable, SMART_WAKE_WINDOW_MS)
@@ -336,7 +336,7 @@ class ChopLightService : Service(), SensorEventListener {
                 }
 
                 if (triggered) {
-                    handleHachazo(sampleMs)
+                    handleChopDetected(sampleMs)
                 }
             }
         }
@@ -344,9 +344,9 @@ class ChopLightService : Service(), SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    private fun handleHachazo(sampleMs: Long) {
+    private fun handleChopDetected(sampleMs: Long) {
         val currentlyOn = torchController.isTorchOn
-        if (!currentlyOn && Prefs.isPocketGuard(this) && isProximityNear) {
+        if (!currentlyOn && Prefs.isPocketGuardEnabled(this) && isProximityNear) {
             return
         }
 
@@ -427,7 +427,7 @@ class ChopLightService : Service(), SensorEventListener {
         if (shouldListenMotion) {
             cancelSignificantMotion()
             registerMotionSensors()
-            if (Prefs.isPocketGuard(this) && !torchOn) {
+            if (Prefs.isPocketGuardEnabled(this) && !torchOn) {
                 registerProximity()
             } else {
                 unregisterProximity()
@@ -568,21 +568,21 @@ class ChopLightService : Service(), SensorEventListener {
         val stopIntent = PendingIntent.getService(
             this,
             2,
-            Intent(this, ChopLightService::class.java).setAction(ACTION_STOP),
+            Intent(this, ChopListenerService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
         return NotificationCompat.Builder(this, LISTENER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile_torch)
-            .setContentTitle(getString(R.string.notif_title_active))
-            .setContentText(getString(R.string.notif_text_waiting))
+            .setContentTitle(getString(R.string.notif_listener_title))
+            .setContentText(getString(R.string.notif_listener_text))
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(openIntent)
-            .addAction(0, getString(R.string.notif_action_stop), stopIntent)
+            .addAction(0, getString(R.string.notif_listener_action_stop), stopIntent)
             .build()
     }
 }

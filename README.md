@@ -7,7 +7,7 @@ Offline, zero-network Motorola-style **double karate-chop flashlight** app for *
 - **Strict double karate-chop detection** (`ChopDetector`): uses IMU `TYPE_LINEAR_ACCELERATION` + `TYPE_GYROSCOPE` at 100 Hz (with automatic fallback to high-pass filtered `TYPE_ACCELEROMETER`). Enforces narrow-edge X-axis dominance, Z-axis wrist chop swing, and two complete `accel → brake` strokes so random shakes, screen slaps, vertical walking bounces, and wrist twists are ignored.
 - **100% offline & minimal permissions**: `INTERNET` and `ACCESS_NETWORK_STATE` are explicitly stripped from the merged manifest (`tools:node="remove"`), no `CAMERA` permission, no auto-updater, no analytics.
 - **Pixel LED brightness control** (`TorchController`): uses Android 13+ `CameraManager.turnOnTorchWithStrengthLevel` with a live brightness slider (10%–100%) and Quick Settings tile sync.
-- **Battery-friendly 2-stage Smart Wake** (`ChopLightService`): sleeps at ~0% idle drain with screen off and wakes for 8 s via hardware `TYPE_SIGNIFICANT_MOTION` when you pick up the phone (plus *Screen On Only* and *Always On* modes).
+- **Battery-friendly 2-stage Smart Wake** (`ChopListenerService`): sleeps at ~0% idle drain with screen off and wakes for 8 s via hardware `TYPE_SIGNIFICANT_MOTION` when you pick up the phone (plus *Screen On* and *Always On* modes).
 - **Safety & UX**: proximity-based Pocket Guard, configurable auto-shutoff timer (Off / 2 / 5 / 10 min), distinct tactile ON/OFF haptic pulses, live per-axis calibration readout (`X / Y / Z / gZ`), English & Spanish UI, and custom Obsidian Rim-Lit adaptive/monochrome icon.
 
 ## GrapheneOS Setup

@@ -112,7 +112,7 @@
                     android:layout_marginStart="10dp"
                     android:background="@drawable/bg_button_subtle"
                     android:paddingHorizontal="16dp"
-                    android:text="@string/btn_turn_on_flash"
+                    android:text="@string/btn_turn_on_torch"
                     android:textAllCaps="false"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp" />
@@ -179,7 +179,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/section_gesture"
+                android:text="@string/section_sensitivity"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -462,14 +462,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:labelFor="@id/switchHaptic"
-                        android:text="@string/opt_vibrate"
+                        android:text="@string/opt_haptic"
                         android:textColor="@color/text_primary"
                         android:textSize="14sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/opt_vibrate_desc"
+                        android:text="@string/opt_haptic_desc"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -542,7 +542,7 @@
                 android:gravity="center_vertical"
                 android:minHeight="48dp"
                 android:padding="12dp"
-                android:text="@string/btn_hide_listener_notif"
+                android:text="@string/listener_notif_hide_hint"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>

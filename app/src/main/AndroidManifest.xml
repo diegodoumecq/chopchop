@@ -45,7 +45,7 @@
         </activity>
 
         <service
-            android:name=".service.ChopLightService"
+            android:name=".service.ChopListenerService"
             android:exported="false"
             android:stopWithTask="false"
             android:foregroundServiceType="specialUse">

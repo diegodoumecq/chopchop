@@ -26,7 +26,7 @@ import com.hachazo.app.data.PowerMode
 import com.hachazo.app.data.Prefs
 import com.hachazo.app.data.Sensitivity
 import com.hachazo.app.sensor.ChopDetector
-import com.hachazo.app.service.ChopLightService
+import com.hachazo.app.service.ChopListenerService
 import com.hachazo.app.torch.TorchController
 import com.hachazo.app.util.HapticHelper
 import java.util.Locale
@@ -91,24 +91,24 @@ class MainActivity : Activity() {
 
         if (Prefs.consumeFirstLaunch(this)) {
             startListenerWithPermissionCheck()
-        } else if (Prefs.isServiceEnabled(this) && !ChopLightService.isRunning) {
-            ChopLightService.start(this)
+        } else if (Prefs.isServiceEnabled(this) && !ChopListenerService.isRunning) {
+            ChopListenerService.start(this)
         }
     }
 
     override fun onStart() {
         super.onStart()
         torchController.addListener(torchStateListener)
-        ChopLightService.setStateListener { runOnUiThread { renderStatus() } }
-        ChopLightService.setTelemetryListener { telemetry ->
+        ChopListenerService.setStateListener { runOnUiThread { renderStatus() } }
+        ChopListenerService.setTelemetryListener { telemetry ->
             runOnUiThread { renderTelemetry(telemetry) }
         }
         renderAll()
     }
 
     override fun onStop() {
-        ChopLightService.setTelemetryListener(null)
-        ChopLightService.setStateListener(null)
+        ChopListenerService.setTelemetryListener(null)
+        ChopListenerService.setStateListener(null)
         torchController.removeListener(torchStateListener)
         super.onStop()
     }
@@ -120,7 +120,7 @@ class MainActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_NOTIFICATIONS) {
-            ChopLightService.start(this)
+            ChopListenerService.start(this)
             renderStatus()
         }
     }
@@ -189,8 +189,8 @@ class MainActivity : Activity() {
 
     private fun setupListeners() {
         btnToggleService.setOnClickListener {
-            if (ChopLightService.isRunning) {
-                ChopLightService.stop(this)
+            if (ChopListenerService.isRunning) {
+                ChopListenerService.stop(this)
             } else {
                 startListenerWithPermissionCheck()
             }
@@ -249,8 +249,8 @@ class MainActivity : Activity() {
 
         switchPocketGuard.setOnCheckedChangeListener { _, checked ->
             if (isRenderingOptions) return@setOnCheckedChangeListener
-            Prefs.setPocketGuard(this, checked)
-            ChopLightService.refreshConfig(this)
+            Prefs.setPocketGuardEnabled(this, checked)
+            ChopListenerService.refreshConfig(this)
         }
         switchHaptic.setOnCheckedChangeListener { _, checked ->
             if (isRenderingOptions) return@setOnCheckedChangeListener
@@ -271,10 +271,10 @@ class MainActivity : Activity() {
         }
 
         txtHideListenerNotif.setOnClickListener {
-            ChopLightService.ensureListenerChannel(this)
+            ChopListenerService.ensureListenerChannel(this)
             val channelIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
                 putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                putExtra(Settings.EXTRA_CHANNEL_ID, ChopLightService.LISTENER_CHANNEL_ID)
+                putExtra(Settings.EXTRA_CHANNEL_ID, ChopListenerService.LISTENER_CHANNEL_ID)
             }
             val appNotifFallback = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                 putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
@@ -309,24 +309,24 @@ class MainActivity : Activity() {
                 return
             }
         }
-        ChopLightService.start(this)
+        ChopListenerService.start(this)
     }
 
     private fun selectSensitivity(sensitivity: Sensitivity) {
         Prefs.setSensitivity(this, sensitivity)
-        ChopLightService.refreshConfig(this)
+        ChopListenerService.refreshConfig(this)
         renderSensitivity()
     }
 
     private fun selectPowerMode(mode: PowerMode) {
         Prefs.setPowerMode(this, mode)
-        ChopLightService.refreshConfig(this)
+        ChopListenerService.refreshConfig(this)
         renderPowerMode()
     }
 
     private fun selectAutoShutoff(shutoff: AutoShutoff) {
         Prefs.setAutoShutoff(this, shutoff)
-        ChopLightService.refreshConfig(this)
+        ChopListenerService.refreshConfig(this)
         renderAutoShutoff()
     }
 
@@ -341,7 +341,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderStatus() {
-        val running = ChopLightService.isRunning
+        val running = ChopListenerService.isRunning
         txtServiceStatus.setText(
             if (running) R.string.status_service_running else R.string.status_service_stopped
         )
@@ -352,15 +352,15 @@ class MainActivity : Activity() {
         txtSensorInfo.setText(
             when {
                 !running -> R.string.sensor_info_paused
-                ChopLightService.usingLinearAcceleration && ChopLightService.usingGyroscope ->
+                ChopListenerService.usingLinearAcceleration && ChopListenerService.usingGyroscope ->
                     R.string.sensor_info_linear_gyro
-                ChopLightService.usingLinearAcceleration -> R.string.sensor_info_linear
+                ChopListenerService.usingLinearAcceleration -> R.string.sensor_info_linear
                 else -> R.string.sensor_info_raw
             }
         )
 
-        if (!torchController.hasFlash()) {
-            txtTorchStatus.setText(R.string.status_no_flash)
+        if (!torchController.hasTorch()) {
+            txtTorchStatus.setText(R.string.status_no_torch)
             btnToggleTorch.isEnabled = false
         } else {
             btnToggleTorch.isEnabled = true
@@ -369,7 +369,7 @@ class MainActivity : Activity() {
                 if (on) R.string.status_torch_on else R.string.status_torch_off
             )
             btnToggleTorch.setText(
-                if (on) R.string.btn_turn_off_flash else R.string.btn_turn_on_flash
+                if (on) R.string.btn_turn_off_torch else R.string.btn_turn_on_torch
             )
         }
     }
@@ -474,7 +474,7 @@ class MainActivity : Activity() {
     private fun renderOptions() {
         isRenderingOptions = true
         try {
-            switchPocketGuard.isChecked = Prefs.isPocketGuard(this)
+            switchPocketGuard.isChecked = Prefs.isPocketGuardEnabled(this)
             switchHaptic.isChecked = Prefs.isHapticEnabled(this)
             switchBoot.isChecked = Prefs.isStartOnBoot(this)
         } finally {

@@ -12,7 +12,7 @@ import com.hachazo.app.receiver.TorchActionReceiver
 
 object TorchNotification {
 
-    const val CHANNEL_ID = "hachazo_torch_active"
+    const val TORCH_CHANNEL_ID = "hachazo_torch_active"
     private const val NOTIFICATION_ID = 1002
 
     fun sync(context: Context, isTorchOn: Boolean) {
@@ -40,7 +40,7 @@ object TorchNotification {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(appContext, TORCH_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile_torch)
             .setContentTitle(appContext.getString(R.string.notif_torch_title))
             .setContentText(appContext.getString(R.string.notif_torch_text))
@@ -49,7 +49,7 @@ object TorchNotification {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(openIntent)
-            .addAction(0, appContext.getString(R.string.notif_action_turn_off), turnOffIntent)
+            .addAction(0, appContext.getString(R.string.notif_torch_action_turn_off), turnOffIntent)
             .build()
 
         nm.notify(NOTIFICATION_ID, notification)
@@ -57,7 +57,7 @@ object TorchNotification {
 
     private fun ensureChannel(context: Context, nm: NotificationManager) {
         val channel = NotificationChannel(
-            CHANNEL_ID,
+            TORCH_CHANNEL_ID,
             context.getString(R.string.notif_torch_channel_name),
             NotificationManager.IMPORTANCE_LOW
         ).apply {

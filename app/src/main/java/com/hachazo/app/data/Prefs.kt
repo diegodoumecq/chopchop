@@ -104,10 +104,10 @@ object Prefs {
             .apply()
     }
 
-    fun isPocketGuard(context: Context): Boolean =
+    fun isPocketGuardEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_POCKET_GUARD, true)
 
-    fun setPocketGuard(context: Context, enabled: Boolean) {
+    fun setPocketGuardEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_POCKET_GUARD, enabled).apply()
     }
 
