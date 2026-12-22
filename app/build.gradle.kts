@@ -1,0 +1,93 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+val versionNameProp = providers.gradleProperty("appVersionName").orElse("1.0.0").get()
+val versionCodeProp = providers.gradleProperty("appVersionCode").map { it.toInt() }.orElse(1).get()
+
+val keystoreFile = rootProject.file("keystore.jks")
+val hasReleaseSigning = keystoreFile.exists() &&
+    !System.getenv("SIGNING_STORE_PASSWORD").isNullOrBlank() &&
+    !System.getenv("SIGNING_KEY_ALIAS").isNullOrBlank() &&
+    !System.getenv("SIGNING_KEY_PASSWORD").isNullOrBlank()
+
+android {
+    namespace = "com.hachazo.app"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.hachazo.app"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = versionCodeProp
+        versionName = versionNameProp
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += listOf(
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/*.kotlin_module",
+                "kotlin/**",
+                "DebugProbesKt.bin"
+            )
+        }
+    }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        checkReleaseBuilds = false
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.15.0")
+    testImplementation("junit:junit:4.13.2")
+}

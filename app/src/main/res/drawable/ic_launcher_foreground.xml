@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-18"
+        android:translateX="-1.5"
+        android:translateY="2.5">
+
+        <!-- Fading triple light beam axe head clipped cleanly to the curved blade -->
+        <group>
+            <clip-path android:pathData="M44,40.4 C56,37.8 68,31.5 76,26 C81,38 81,53 76,65 C67.5,57 56,49.5 44,45.6 Z" />
+
+            <path android:pathData="M44,40.4 C56,37.8 68,31.5 76,26 C81,38 81,53 76,65 C67.5,57 56,49.5 44,45.6 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="81"
+                        android:endY="49"
+                        android:startX="44"
+                        android:startY="42"
+                        android:type="linear">
+                        <item android:color="#FFFFFDF2" android:offset="0.0" />
+                        <item android:color="#FFFFD24C" android:offset="0.35" />
+                        <item android:color="#ADFF9E1B" android:offset="0.78" />
+                        <item android:color="#2EFF8800" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+
+            <path android:pathData="M44,41.6 L82,34 L82,54.5 L44,44.4 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="82"
+                        android:endY="44"
+                        android:startX="44"
+                        android:startY="43"
+                        android:type="linear">
+                        <item android:color="#73FFFFFF" android:offset="0.0" />
+                        <item android:color="#3DFFF7D6" android:offset="0.70" />
+                        <item android:color="#0FFFF7D6" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+
+            <path android:pathData="M44,42.3 L82,40.5 L82,48.5 L44,43.7 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="82"
+                        android:endY="44.5"
+                        android:startX="44"
+                        android:startY="43"
+                        android:type="linear">
+                        <item android:color="#9EFFFFFF" android:offset="0.0" />
+                        <item android:color="#47FFFFFF" android:offset="0.65" />
+                        <item android:color="#14FFFFFF" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+
+        <!-- Minimal obsidian camera bump -->
+        <path
+            android:fillColor="#1C202B"
+            android:pathData="M43.9,38.2 H43.9 A1.4,1.4 0 0 1 45.3,39.6 V46.4 A1.4,1.4 0 0 1 43.9,47.8 H43.9 A1.4,1.4 0 0 1 42.5,46.4 V39.6 A1.4,1.4 0 0 1 43.9,38.2 Z" />
+
+        <!-- Matte obsidian phone side profile catching warm golden rim-light -->
+        <path
+            android:pathData="M38.7,28 H40.1 A3.2,3.2 0 0 1 43.3,31.2 V76.8 A3.2,3.2 0 0 1 40.1,80 H38.7 A3.2,3.2 0 0 1 35.5,76.8 V31.2 A3.2,3.2 0 0 1 38.7,28 Z"
+            android:strokeColor="#4C5366"
+            android:strokeWidth="0.9">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="43.3"
+                    android:endY="54"
+                    android:startX="35.5"
+                    android:startY="54"
+                    android:type="linear">
+                    <item android:color="#FF20242E" android:offset="0.0" />
+                    <item android:color="#FF353B4B" android:offset="0.55" />
+                    <item android:color="#FF8A7652" android:offset="0.88" />
+                    <item android:color="#FFFFE082" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Crisp golden rim highlight hugging the rear edge -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M43.3,35 L43.3,51"
+            android:strokeColor="#FFF4C2"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.3" />
+
+        <!-- Subtle obsidian power & volume buttons -->
+        <path
+            android:fillColor="#151820"
+            android:pathData="M39.25,42 H39.25 A0.65,0.65 0 0 1 39.9,42.65 V46.85 A0.65,0.65 0 0 1 39.25,47.5 H39.25 A0.65,0.65 0 0 1 38.6,46.85 V42.65 A0.65,0.65 0 0 1 39.25,42 Z" />
+        <path
+            android:fillColor="#151820"
+            android:pathData="M39.25,50 H39.25 A0.65,0.65 0 0 1 39.9,50.65 V59.35 A0.65,0.65 0 0 1 39.25,60 H39.25 A0.65,0.65 0 0 1 38.6,59.35 V50.65 A0.65,0.65 0 0 1 39.25,50 Z" />
+    </group>
+</vector>

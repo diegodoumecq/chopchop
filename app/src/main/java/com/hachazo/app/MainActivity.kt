@@ -1,0 +1,452 @@
+package com.hachazo.app
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.View
+import android.widget.Button
+import android.widget.ProgressBar
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.hachazo.app.data.AutoShutoff
+import com.hachazo.app.data.PowerMode
+import com.hachazo.app.data.Prefs
+import com.hachazo.app.data.Sensitivity
+import com.hachazo.app.sensor.ChopDetector
+import com.hachazo.app.service.ChopLightService
+import com.hachazo.app.torch.TorchController
+import com.hachazo.app.util.HapticHelper
+import java.util.Locale
+
+class MainActivity : Activity() {
+
+    private companion object {
+        const val REQ_NOTIFICATIONS = 101
+    }
+
+    private lateinit var txtServiceStatus: TextView
+    private lateinit var txtTorchStatus: TextView
+    private lateinit var txtSensorInfo: TextView
+    private lateinit var btnToggleService: Button
+    private lateinit var btnToggleTorch: Button
+
+    private lateinit var cardBrightness: View
+    private lateinit var txtBrightnessValue: TextView
+    private lateinit var seekBrightness: SeekBar
+
+    private lateinit var btnSensLow: Button
+    private lateinit var btnSensMed: Button
+    private lateinit var btnSensHigh: Button
+    private lateinit var progressChopMeter: ProgressBar
+    private lateinit var txtChopMeter: TextView
+
+    private lateinit var btnPowerSmart: Button
+    private lateinit var btnPowerScreen: Button
+    private lateinit var btnPowerAlways: Button
+    private lateinit var txtPowerDesc: TextView
+
+    private lateinit var btnShutoffOff: Button
+    private lateinit var btnShutoff2m: Button
+    private lateinit var btnShutoff5m: Button
+    private lateinit var btnShutoff10m: Button
+
+    private lateinit var switchPocketGuard: Switch
+    private lateinit var switchHaptic: Switch
+    private lateinit var switchBoot: Switch
+    private lateinit var txtBatteryStatus: TextView
+    private lateinit var txtHideListenerNotif: TextView
+    private lateinit var txtFooterInfo: TextView
+
+    private lateinit var torchController: TorchController
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        setupEdgeToEdgeInsets()
+
+        torchController = TorchController(this) { renderStatus() }
+
+        bindViews()
+        setupListeners()
+        renderAll()
+
+        if (Prefs.consumeFirstLaunch(this)) {
+            startListenerWithPermissionCheck()
+        } else if (Prefs.isServiceEnabled(this) && !ChopLightService.isRunning) {
+            ChopLightService.start(this)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        torchController.register()
+        ChopLightService.setStateListener { runOnUiThread { renderStatus() } }
+        ChopLightService.setTelemetryListener { telemetry ->
+            runOnUiThread { renderTelemetry(telemetry) }
+        }
+        renderAll()
+    }
+
+    override fun onStop() {
+        ChopLightService.setTelemetryListener(null)
+        ChopLightService.setStateListener(null)
+        torchController.unregister()
+        super.onStop()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_NOTIFICATIONS) {
+            ChopLightService.start(this)
+            renderStatus()
+        }
+    }
+
+    private fun setupEdgeToEdgeInsets() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+
+        val container = findViewById<View>(R.id.contentContainer)
+        val baseLeft = container.paddingLeft
+        val baseTop = container.paddingTop
+        val baseRight = container.paddingRight
+        val baseBottom = container.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(container) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(
+                baseLeft + insets.left,
+                baseTop + insets.top,
+                baseRight + insets.right,
+                baseBottom + insets.bottom
+            )
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(container)
+    }
+
+    private fun bindViews() {
+        txtServiceStatus = findViewById(R.id.txtServiceStatus)
+        txtTorchStatus = findViewById(R.id.txtTorchStatus)
+        txtSensorInfo = findViewById(R.id.txtSensorInfo)
+        btnToggleService = findViewById(R.id.btnToggleService)
+        btnToggleTorch = findViewById(R.id.btnToggleTorch)
+
+        cardBrightness = findViewById(R.id.cardBrightness)
+        txtBrightnessValue = findViewById(R.id.txtBrightnessValue)
+        seekBrightness = findViewById(R.id.seekBrightness)
+
+        btnSensLow = findViewById(R.id.btnSensLow)
+        btnSensMed = findViewById(R.id.btnSensMed)
+        btnSensHigh = findViewById(R.id.btnSensHigh)
+        progressChopMeter = findViewById(R.id.progressChopMeter)
+        txtChopMeter = findViewById(R.id.txtChopMeter)
+
+        btnPowerSmart = findViewById(R.id.btnPowerSmart)
+        btnPowerScreen = findViewById(R.id.btnPowerScreen)
+        btnPowerAlways = findViewById(R.id.btnPowerAlways)
+        txtPowerDesc = findViewById(R.id.txtPowerDesc)
+
+        btnShutoffOff = findViewById(R.id.btnShutoffOff)
+        btnShutoff2m = findViewById(R.id.btnShutoff2m)
+        btnShutoff5m = findViewById(R.id.btnShutoff5m)
+        btnShutoff10m = findViewById(R.id.btnShutoff10m)
+
+        switchPocketGuard = findViewById(R.id.switchPocketGuard)
+        switchHaptic = findViewById(R.id.switchHaptic)
+        switchBoot = findViewById(R.id.switchBoot)
+        txtBatteryStatus = findViewById(R.id.txtBatteryStatus)
+        txtHideListenerNotif = findViewById(R.id.txtHideListenerNotif)
+        txtFooterInfo = findViewById(R.id.txtFooterInfo)
+    }
+
+    private fun setupListeners() {
+        btnToggleService.setOnClickListener {
+            if (ChopLightService.isRunning) {
+                ChopLightService.stop(this)
+            } else {
+                startListenerWithPermissionCheck()
+            }
+            renderStatus()
+        }
+
+        btnToggleTorch.setOnClickListener {
+            if (torchController.toggleTorch()) {
+                HapticHelper.vibrateToggle(this, torchController.isTorchOn)
+            } else {
+                Toast.makeText(this, R.string.torch_toggle_failed, Toast.LENGTH_SHORT).show()
+            }
+            renderStatus()
+        }
+
+        seekBrightness.max = 90 // represents 10%..100%
+        seekBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val percent = (progress + 10).coerceIn(10, 100)
+                if (fromUser) {
+                    Prefs.setBrightnessPercent(this@MainActivity, percent)
+                    torchController.applyLiveBrightness(percent)
+                    ChopLightService.refreshConfig(this@MainActivity)
+                }
+                renderBrightnessLabel(percent)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+
+        btnSensLow.setOnClickListener { selectSensitivity(Sensitivity.LOW) }
+        btnSensMed.setOnClickListener { selectSensitivity(Sensitivity.MEDIUM) }
+        btnSensHigh.setOnClickListener { selectSensitivity(Sensitivity.HIGH) }
+
+        btnPowerSmart.setOnClickListener { selectPowerMode(PowerMode.SMART_WAKE) }
+        btnPowerScreen.setOnClickListener { selectPowerMode(PowerMode.SCREEN_ON_ONLY) }
+        btnPowerAlways.setOnClickListener { selectPowerMode(PowerMode.ALWAYS_ON) }
+
+        btnShutoffOff.setOnClickListener { selectAutoShutoff(AutoShutoff.OFF) }
+        btnShutoff2m.setOnClickListener { selectAutoShutoff(AutoShutoff.TWO_MIN) }
+        btnShutoff5m.setOnClickListener { selectAutoShutoff(AutoShutoff.FIVE_MIN) }
+        btnShutoff10m.setOnClickListener { selectAutoShutoff(AutoShutoff.TEN_MIN) }
+
+        switchPocketGuard.setOnCheckedChangeListener { _, checked ->
+            Prefs.setPocketGuard(this, checked)
+            ChopLightService.refreshConfig(this)
+        }
+        switchHaptic.setOnCheckedChangeListener { _, checked ->
+            Prefs.setHapticEnabled(this, checked)
+        }
+        switchBoot.setOnCheckedChangeListener { _, checked ->
+            Prefs.setStartOnBoot(this, checked)
+        }
+
+        txtBatteryStatus.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+
+        txtHideListenerNotif.setOnClickListener {
+            ChopLightService.ensureListenerChannel(this)
+            val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                putExtra(Settings.EXTRA_CHANNEL_ID, ChopLightService.LISTENER_CHANNEL_ID)
+            }
+            startActivity(intent)
+        }
+    }
+
+    private fun startListenerWithPermissionCheck() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+                return
+            }
+        }
+        ChopLightService.start(this)
+    }
+
+    private fun selectSensitivity(sensitivity: Sensitivity) {
+        Prefs.setSensitivity(this, sensitivity)
+        ChopLightService.refreshConfig(this)
+        renderSensitivity()
+    }
+
+    private fun selectPowerMode(mode: PowerMode) {
+        Prefs.setPowerMode(this, mode)
+        ChopLightService.refreshConfig(this)
+        renderPowerMode()
+    }
+
+    private fun selectAutoShutoff(shutoff: AutoShutoff) {
+        Prefs.setAutoShutoff(this, shutoff)
+        ChopLightService.refreshConfig(this)
+        renderAutoShutoff()
+    }
+
+    private fun renderAll() {
+        renderStatus()
+        renderBrightness()
+        renderSensitivity()
+        renderPowerMode()
+        renderAutoShutoff()
+        renderOptions()
+        renderFooter()
+    }
+
+    private fun renderStatus() {
+        val running = ChopLightService.isRunning
+        txtServiceStatus.setText(
+            if (running) R.string.status_service_running else R.string.status_service_stopped
+        )
+        btnToggleService.setText(
+            if (running) R.string.btn_stop_listener else R.string.btn_start_listener
+        )
+
+        txtSensorInfo.setText(
+            when {
+                !running -> R.string.sensor_info_paused
+                ChopLightService.usingLinearAcceleration && ChopLightService.usingGyroscope ->
+                    R.string.sensor_info_linear_gyro
+                ChopLightService.usingLinearAcceleration -> R.string.sensor_info_linear
+                else -> R.string.sensor_info_raw
+            }
+        )
+
+        if (!torchController.hasFlash()) {
+            txtTorchStatus.setText(R.string.status_no_flash)
+            btnToggleTorch.isEnabled = false
+        } else {
+            btnToggleTorch.isEnabled = true
+            val on = torchController.isTorchOn
+            txtTorchStatus.setText(
+                if (on) R.string.status_torch_on else R.string.status_torch_off
+            )
+            btnToggleTorch.setText(
+                if (on) R.string.btn_turn_off_flash else R.string.btn_turn_on_flash
+            )
+        }
+    }
+
+    private fun renderBrightness() {
+        if (!torchController.supportsBrightness) {
+            cardBrightness.visibility = View.GONE
+            return
+        }
+        cardBrightness.visibility = View.VISIBLE
+        val percent = Prefs.getBrightnessPercent(this)
+        seekBrightness.progress = (percent - 10).coerceIn(0, 90)
+        renderBrightnessLabel(percent)
+    }
+
+    private fun renderBrightnessLabel(percent: Int) {
+        val level = torchController.percentToStrengthLevel(percent)
+        txtBrightnessValue.text = getString(
+            R.string.brightness_value_format,
+            percent,
+            level,
+            torchController.maxStrengthLevel
+        )
+    }
+
+    private fun renderSensitivity() {
+        val current = Prefs.getSensitivity(this)
+        styleChoice(btnSensLow, current == Sensitivity.LOW)
+        styleChoice(btnSensMed, current == Sensitivity.MEDIUM)
+        styleChoice(btnSensHigh, current == Sensitivity.HIGH)
+        txtChopMeter.text = getString(
+            R.string.chop_meter_idle,
+            String.format(Locale.US, "%.1f", current.thresholdXMs2)
+        )
+    }
+
+    private fun renderTelemetry(telemetry: ChopDetector.Telemetry) {
+        val ratio = ((telemetry.currentAbsXMs2 / telemetry.thresholdXMs2) * 100f)
+            .toInt()
+            .coerceIn(0, 100)
+        progressChopMeter.progress = ratio
+
+        val xStr = String.format(Locale.US, "%.1f", telemetry.recentPeakXMs2)
+        val yStr = String.format(Locale.US, "%.1f", telemetry.recentPeakYMs2)
+        val zStr = String.format(Locale.US, "%.1f", telemetry.recentPeakZMs2)
+        val gzStr = String.format(Locale.US, "%.1f", telemetry.recentPeakGyroZRadS)
+        val threshStr = String.format(Locale.US, "%.1f", telemetry.thresholdXMs2)
+
+        val status = when {
+            telemetry.triggeredNow -> getString(R.string.chop_meter_triggered)
+            telemetry.phase == ChopDetector.Phase.CHOP1_WAIT_BRAKE ->
+                getString(R.string.chop_meter_chop1_brake)
+            telemetry.phase == ChopDetector.Phase.WAIT_CHOP2 ->
+                getString(R.string.chop_meter_wait_chop2)
+            telemetry.phase == ChopDetector.Phase.CHOP2_WAIT_BRAKE ->
+                getString(R.string.chop_meter_chop2_brake)
+            telemetry.lastRejectReason == ChopDetector.RejectReason.WRONG_AXIS_Z ->
+                getString(R.string.chop_reject_z)
+            telemetry.lastRejectReason == ChopDetector.RejectReason.WRONG_AXIS_Y ->
+                getString(R.string.chop_reject_y)
+            telemetry.lastRejectReason == ChopDetector.RejectReason.LOW_GYRO_Z ->
+                getString(R.string.chop_reject_low_gyro)
+            telemetry.lastRejectReason == ChopDetector.RejectReason.WRONG_GYRO_TWIST ->
+                getString(R.string.chop_reject_twist)
+            telemetry.lastRejectReason == ChopDetector.RejectReason.WRONG_GYRO_PITCH ->
+                getString(R.string.chop_reject_pitch)
+            else -> getString(R.string.chop_meter_ready, threshStr)
+        }
+
+        txtChopMeter.text = getString(
+            R.string.chop_meter_detail,
+            status,
+            xStr,
+            yStr,
+            zStr,
+            gzStr
+        )
+    }
+
+    private fun renderPowerMode() {
+        val mode = Prefs.getPowerMode(this)
+        styleChoice(btnPowerSmart, mode == PowerMode.SMART_WAKE)
+        styleChoice(btnPowerScreen, mode == PowerMode.SCREEN_ON_ONLY)
+        styleChoice(btnPowerAlways, mode == PowerMode.ALWAYS_ON)
+        txtPowerDesc.setText(
+            when (mode) {
+                PowerMode.SMART_WAKE -> R.string.power_desc_smart
+                PowerMode.SCREEN_ON_ONLY -> R.string.power_desc_screen_on
+                PowerMode.ALWAYS_ON -> R.string.power_desc_always
+            }
+        )
+    }
+
+    private fun renderAutoShutoff() {
+        val shutoff = Prefs.getAutoShutoff(this)
+        styleChoice(btnShutoffOff, shutoff == AutoShutoff.OFF)
+        styleChoice(btnShutoff2m, shutoff == AutoShutoff.TWO_MIN)
+        styleChoice(btnShutoff5m, shutoff == AutoShutoff.FIVE_MIN)
+        styleChoice(btnShutoff10m, shutoff == AutoShutoff.TEN_MIN)
+    }
+
+    private fun renderOptions() {
+        switchPocketGuard.isChecked = Prefs.isPocketGuard(this)
+        switchHaptic.isChecked = Prefs.isHapticEnabled(this)
+        switchBoot.isChecked = Prefs.isStartOnBoot(this)
+
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        val exempt = pm.isIgnoringBatteryOptimizations(packageName)
+        txtBatteryStatus.setText(
+            if (exempt) R.string.battery_exempt_ok else R.string.battery_exempt_hint
+        )
+    }
+
+    private fun renderFooter() {
+        txtFooterInfo.text = getString(R.string.footer_offline_format, BuildConfig.VERSION_NAME)
+    }
+
+    private fun styleChoice(button: Button, selected: Boolean) {
+        button.setBackgroundResource(
+            if (selected) R.drawable.bg_button_primary else R.drawable.bg_button_subtle
+        )
+        button.setTextColor(
+            getColor(if (selected) R.color.accent_dark_text else R.color.text_primary)
+        )
+    }
+}
