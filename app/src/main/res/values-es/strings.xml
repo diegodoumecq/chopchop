@@ -10,6 +10,7 @@
     <string name="status_torch_off">Linterna APAGADA</string>
     <string name="status_no_torch">No se detectó flash en este dispositivo</string>
     <string name="torch_toggle_failed">No se pudo cambiar la linterna (la cámara puede estar en uso)</string>
+    <string name="service_start_failed">No se pudo iniciar el detector en segundo plano (revisá las restricciones de batería)</string>
     <string name="settings_open_failed">No se pudo abrir la configuración del sistema</string>
 
     <string name="sensor_info_paused">Sensores en reposo</string>

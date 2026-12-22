@@ -20,16 +20,22 @@ class TorchActionReceiver : BroadcastReceiver() {
                 val controller = TorchController.getInstance(context)
                 if (controller.setTorch(false)) {
                     HapticHelper.vibrateToggle(context, false)
+                    TorchNotification.sync(context, false)
+                } else if (controller.hasSyncedState && !controller.isTorchOn) {
+                    TorchNotification.sync(context, false)
                 }
-                TorchNotification.sync(context, false)
             }
             ACTION_AUTO_SHUTOFF -> {
                 val controller = TorchController.getInstance(context)
-                val shouldVibrate = !controller.hasSyncedState || controller.isTorchOn
-                if (shouldVibrate && controller.setTorch(false)) {
-                    HapticHelper.vibrateToggle(context, false)
+                val shouldAttemptOff = !controller.hasSyncedState || controller.isTorchOn
+                if (shouldAttemptOff) {
+                    if (controller.setTorch(false)) {
+                        HapticHelper.vibrateToggle(context, false)
+                        TorchNotification.sync(context, false)
+                    }
+                } else {
+                    TorchNotification.sync(context, false)
                 }
-                TorchNotification.sync(context, false)
             }
         }
     }

@@ -35,6 +35,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val REQ_NOTIFICATIONS = 101
+        const val STATE_WAITING_NOTIF_PERM = "waiting_notification_permission"
     }
 
     private lateinit var txtServiceStatus: TextView
@@ -73,9 +74,18 @@ class MainActivity : Activity() {
     private lateinit var torchController: TorchController
     private var isRenderingOptions = false
     private var lastAppliedStrengthLevel = -1
+    private var waitingNotificationPermission = false
 
     private val torchStateListener: (Boolean) -> Unit = {
         runOnUiThread { renderStatus() }
+    }
+
+    private val serviceStateListener: () -> Unit = {
+        runOnUiThread { renderStatus() }
+    }
+
+    private val telemetryListener: (ChopDetector.Telemetry) -> Unit = { telemetry ->
+        runOnUiThread { renderTelemetry(telemetry) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +94,8 @@ class MainActivity : Activity() {
         setupEdgeToEdgeInsets()
 
         torchController = TorchController.getInstance(this)
+        waitingNotificationPermission =
+            savedInstanceState?.getBoolean(STATE_WAITING_NOTIF_PERM, false) == true
 
         bindViews()
         setupListeners()
@@ -91,24 +103,31 @@ class MainActivity : Activity() {
 
         if (Prefs.consumeFirstLaunch(this)) {
             startListenerWithPermissionCheck()
-        } else if (Prefs.isServiceEnabled(this) && !ChopListenerService.isRunning) {
-            ChopListenerService.start(this)
+        } else if (
+            !waitingNotificationPermission &&
+            Prefs.isServiceEnabled(this) &&
+            !ChopListenerService.isRunning
+        ) {
+            startListenerOrNotify()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_WAITING_NOTIF_PERM, waitingNotificationPermission)
     }
 
     override fun onStart() {
         super.onStart()
         torchController.addListener(torchStateListener)
-        ChopListenerService.setStateListener { runOnUiThread { renderStatus() } }
-        ChopListenerService.setTelemetryListener { telemetry ->
-            runOnUiThread { renderTelemetry(telemetry) }
-        }
+        ChopListenerService.addStateListener(serviceStateListener)
+        ChopListenerService.addTelemetryListener(telemetryListener)
         renderAll()
     }
 
     override fun onStop() {
-        ChopListenerService.setTelemetryListener(null)
-        ChopListenerService.setStateListener(null)
+        ChopListenerService.removeTelemetryListener(telemetryListener)
+        ChopListenerService.removeStateListener(serviceStateListener)
         torchController.removeListener(torchStateListener)
         super.onStop()
     }
@@ -120,8 +139,8 @@ class MainActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_NOTIFICATIONS) {
-            ChopListenerService.start(this)
-            renderStatus()
+            waitingNotificationPermission = false
+            startListenerOrNotify()
         }
     }
 
@@ -228,8 +247,12 @@ class MainActivity : Activity() {
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
                 val percent = ((seekBar?.progress ?: 0) + 10).coerceIn(10, 100)
+                val level = torchController.percentToStrengthLevel(percent)
                 Prefs.setBrightnessPercent(this@MainActivity, percent)
-                torchController.applyLiveBrightness(percent)
+                if (level != lastAppliedStrengthLevel) {
+                    lastAppliedStrengthLevel = level
+                    torchController.applyLiveBrightness(percent)
+                }
                 torchController.requestTileUpdate()
             }
         })
@@ -305,11 +328,19 @@ class MainActivity : Activity() {
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) {
+                waitingNotificationPermission = true
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
                 return
             }
         }
-        ChopListenerService.start(this)
+        startListenerOrNotify()
+    }
+
+    private fun startListenerOrNotify() {
+        if (!ChopListenerService.start(this)) {
+            Toast.makeText(this, R.string.service_start_failed, Toast.LENGTH_SHORT).show()
+        }
+        renderStatus()
     }
 
     private fun selectSensitivity(sensitivity: Sensitivity) {
@@ -326,6 +357,7 @@ class MainActivity : Activity() {
 
     private fun selectAutoShutoff(shutoff: AutoShutoff) {
         Prefs.setAutoShutoff(this, shutoff)
+        torchController.rescheduleAutoShutoff()
         ChopListenerService.refreshConfig(this)
         renderAutoShutoff()
     }
@@ -358,6 +390,15 @@ class MainActivity : Activity() {
                 else -> R.string.sensor_info_raw
             }
         )
+
+        if (!running) {
+            progressChopMeter.progress = 0
+            val current = Prefs.getSensitivity(this)
+            txtChopMeter.text = getString(
+                R.string.chop_meter_idle,
+                String.format(Locale.US, "%.1f", current.thresholdXMs2)
+            )
+        }
 
         if (!torchController.hasTorch()) {
             txtTorchStatus.setText(R.string.status_no_torch)

@@ -1,6 +1,5 @@
 package com.hachazo.app.service
 
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -30,10 +29,10 @@ import com.hachazo.app.MainActivity
 import com.hachazo.app.R
 import com.hachazo.app.data.PowerMode
 import com.hachazo.app.data.Prefs
-import com.hachazo.app.receiver.TorchActionReceiver
 import com.hachazo.app.sensor.ChopDetector
 import com.hachazo.app.torch.TorchController
 import com.hachazo.app.util.HapticHelper
+import java.util.concurrent.CopyOnWriteArraySet
 
 class ChopListenerService : Service(), SensorEventListener {
 
@@ -44,7 +43,6 @@ class ChopListenerService : Service(), SensorEventListener {
 
         const val LISTENER_CHANNEL_ID = "hachazo_listener_v1"
         private const val NOTIFICATION_ID = 1001
-        private const val REQ_AUTO_SHUTOFF = 12
         private const val MOTION_SAMPLING_US = 10_000 // 100 Hz for sharp accel->brake chop capture
         private const val SMART_WAKE_WINDOW_MS = 8_000L
         private const val TORCH_ACTIVE_WAKELOCK_MS = 30 * 60 * 1000L
@@ -81,18 +79,29 @@ class ChopListenerService : Service(), SensorEventListener {
         var usingGyroscope: Boolean = false
             private set
 
-        @Volatile
-        private var stateListener: (() -> Unit)? = null
+        private val stateListeners = CopyOnWriteArraySet<() -> Unit>()
+        private val telemetryListeners = CopyOnWriteArraySet<(ChopDetector.Telemetry) -> Unit>()
 
-        @Volatile
-        private var telemetryListener: ((ChopDetector.Telemetry) -> Unit)? = null
-
-        fun setStateListener(listener: (() -> Unit)?) {
-            stateListener = listener
+        fun addStateListener(listener: () -> Unit) {
+            stateListeners.add(listener)
         }
 
-        fun setTelemetryListener(listener: ((ChopDetector.Telemetry) -> Unit)?) {
-            telemetryListener = listener
+        fun removeStateListener(listener: () -> Unit) {
+            stateListeners.remove(listener)
+        }
+
+        fun addTelemetryListener(listener: (ChopDetector.Telemetry) -> Unit) {
+            telemetryListeners.add(listener)
+        }
+
+        fun removeTelemetryListener(listener: (ChopDetector.Telemetry) -> Unit) {
+            telemetryListeners.remove(listener)
+        }
+
+        private fun notifyStateListeners() {
+            for (listener in stateListeners) {
+                listener.invoke()
+            }
         }
 
         fun start(context: Context): Boolean {
@@ -108,12 +117,7 @@ class ChopListenerService : Service(), SensorEventListener {
         fun stop(context: Context) {
             Prefs.setServiceEnabled(context, false)
             if (!isRunning) return
-            val intent = Intent(context, ChopListenerService::class.java).setAction(ACTION_STOP)
-            try {
-                context.startService(intent)
-            } catch (_: RuntimeException) {
-                context.stopService(Intent(context, ChopListenerService::class.java))
-            }
+            context.stopService(Intent(context, ChopListenerService::class.java))
         }
 
         fun refreshConfig(context: Context) {
@@ -128,7 +132,6 @@ class ChopListenerService : Service(), SensorEventListener {
 
     private lateinit var sensorManager: SensorManager
     private lateinit var powerManager: PowerManager
-    private lateinit var alarmManager: AlarmManager
     private lateinit var torchController: TorchController
 
     private var motionSensor: Sensor? = null
@@ -154,24 +157,15 @@ class ChopListenerService : Service(), SensorEventListener {
         updateSensorSubscriptions()
     }
 
-    private val autoShutoffRunnable = Runnable {
-        if (torchController.isTorchOn && torchController.setTorch(false)) {
-            HapticHelper.vibrateToggle(this, false)
-        }
-    }
-
     private val torchStateListener: (Boolean) -> Unit = { enabled ->
         if (enabled) {
             smartWakeActiveUntilMs = 0L
             mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
-            scheduleAutoShutoff()
-        } else {
-            cancelAutoShutoff()
         }
         if (isRunning) {
             updateSensorSubscriptions()
         }
-        stateListener?.invoke()
+        notifyStateListeners()
     }
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -210,7 +204,6 @@ class ChopListenerService : Service(), SensorEventListener {
         super.onCreate()
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         powerManager = getSystemService(POWER_SERVICE) as PowerManager
-        alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
         isScreenOn = powerManager.isInteractive
 
         val linear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
@@ -251,9 +244,6 @@ class ChopListenerService : Service(), SensorEventListener {
             ACTION_REFRESH_CONFIG -> {
                 if (!ensureForeground()) return START_NOT_STICKY
                 applyPreferences()
-                if (torchController.isTorchOn) {
-                    scheduleAutoShutoff()
-                }
                 updateSensorSubscriptions()
                 return START_STICKY
             }
@@ -280,7 +270,6 @@ class ChopListenerService : Service(), SensorEventListener {
     override fun onDestroy() {
         isRunning = false
         mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
-        cancelAutoShutoff()
         unregisterMotionSensors()
         unregisterProximity()
         cancelSignificantMotion()
@@ -290,7 +279,7 @@ class ChopListenerService : Service(), SensorEventListener {
         } catch (_: Exception) {
         }
         torchController.removeListener(torchStateListener)
-        stateListener?.invoke()
+        notifyStateListeners()
         super.onDestroy()
     }
 
@@ -329,10 +318,12 @@ class ChopListenerService : Service(), SensorEventListener {
                     )
                 }
 
-                val listener = telemetryListener
-                if (listener != null && (triggered || sampleMs - lastTelemetryDispatchMs >= 50L)) {
+                if (telemetryListeners.isNotEmpty() && (triggered || sampleMs - lastTelemetryDispatchMs >= 50L)) {
                     lastTelemetryDispatchMs = sampleMs
-                    listener.invoke(chopDetector.lastTelemetry)
+                    val snapshot = chopDetector.lastTelemetry
+                    for (listener in telemetryListeners) {
+                        listener.invoke(snapshot)
+                    }
                 }
 
                 if (triggered) {
@@ -357,33 +348,6 @@ class ChopListenerService : Service(), SensorEventListener {
         }
     }
 
-    private fun scheduleAutoShutoff() {
-        cancelAutoShutoff()
-        val delayMs = Prefs.getAutoShutoff(this).durationMs
-        if (delayMs > 0L) {
-            mainHandler.postDelayed(autoShutoffRunnable, delayMs)
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                SystemClock.elapsedRealtime() + delayMs,
-                autoShutoffPendingIntent()
-            )
-        }
-    }
-
-    private fun cancelAutoShutoff() {
-        mainHandler.removeCallbacks(autoShutoffRunnable)
-        alarmManager.cancel(autoShutoffPendingIntent())
-    }
-
-    private fun autoShutoffPendingIntent(): PendingIntent =
-        PendingIntent.getBroadcast(
-            this,
-            REQ_AUTO_SHUTOFF,
-            Intent(this, TorchActionReceiver::class.java)
-                .setAction(TorchActionReceiver.ACTION_AUTO_SHUTOFF),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
     private fun ensureForeground(): Boolean {
         if (isRunning) return true
         return try {
@@ -394,7 +358,7 @@ class ChopListenerService : Service(), SensorEventListener {
             }
             ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), fgsType)
             isRunning = true
-            stateListener?.invoke()
+            notifyStateListeners()
             true
         } catch (_: RuntimeException) {
             isRunning = false
@@ -483,6 +447,12 @@ class ChopListenerService : Service(), SensorEventListener {
                 MOTION_SAMPLING_US
             )
         }
+        val gyroActive = gyro != null && gyroRegistered
+        chopDetector.requireGyro = gyroActive
+        if (usingGyroscope != gyroActive) {
+            usingGyroscope = gyroActive
+            notifyStateListeners()
+        }
     }
 
     private fun unregisterMotionSensors() {
@@ -502,7 +472,7 @@ class ChopListenerService : Service(), SensorEventListener {
             proximityRegistered = sensorManager.registerListener(
                 this,
                 sensor,
-                SensorManager.SENSOR_DELAY_FASTEST
+                SensorManager.SENSOR_DELAY_NORMAL
             )
         }
     }

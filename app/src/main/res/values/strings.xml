@@ -10,6 +10,7 @@
     <string name="status_torch_off">Flashlight is OFF</string>
     <string name="status_no_torch">No camera flash detected on this device</string>
     <string name="torch_toggle_failed">Unable to toggle flashlight (camera may be in use)</string>
+    <string name="service_start_failed">Unable to start background listener (check battery restrictions)</string>
     <string name="settings_open_failed">Unable to open system settings on this device</string>
 
     <string name="sensor_info_paused">Sensors idle</string>
