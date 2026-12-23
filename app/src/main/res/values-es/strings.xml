@@ -16,6 +16,7 @@
     <string name="sensor_info_paused">Sensores en reposo</string>
     <string name="sensor_info_linear_gyro">Sensores: Acel. lineal IMU + Giroscopio (100 Hz)</string>
     <string name="sensor_info_linear">Sensor: Aceleración lineal IMU (100 Hz)</string>
+    <string name="sensor_info_raw_gyro">Sensores: Acelerómetro + filtro de gravedad + Giroscopio (100 Hz)</string>
     <string name="sensor_info_raw">Sensor: Acelerómetro + filtro de gravedad (100 Hz)</string>
 
     <string name="btn_start_listener">Activar detector</string>
@@ -50,6 +51,7 @@
     <string name="power_screen_on">Pantalla enc.</string>
     <string name="power_always">Siempre activo</string>
     <string name="power_desc_smart" formatted="false">Recomendado: consume ~0% en reposo con pantalla apagada y despierta 8 s por hardware (Significant Motion) al levantar el teléfono.</string>
+    <string name="power_desc_smart_unavailable">Este dispositivo no tiene sensor Significant Motion, por lo que Inteligente solo escucha con pantalla o linterna encendida. Usá Siempre activo para chop con pantalla apagada.</string>
     <string name="power_desc_screen_on">Solo escucha con pantalla o linterna encendida. Consumo mínimo.</string>
     <string name="power_desc_always">Mantiene el sensor a 100 Hz incluso con pantalla apagada. Respuesta instantánea, mayor consumo.</string>
 

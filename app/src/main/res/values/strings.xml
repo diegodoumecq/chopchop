@@ -16,6 +16,7 @@
     <string name="sensor_info_paused">Sensors idle</string>
     <string name="sensor_info_linear_gyro">Sensors: IMU Linear Accel + Gyroscope (100 Hz)</string>
     <string name="sensor_info_linear">Sensor: IMU Linear Acceleration (100 Hz)</string>
+    <string name="sensor_info_raw_gyro">Sensors: Accelerometer + Gravity Filter + Gyroscope (100 Hz)</string>
     <string name="sensor_info_raw">Sensor: Accelerometer + Gravity Filter (100 Hz)</string>
 
     <string name="btn_start_listener">Enable Chop Listener</string>
@@ -50,6 +51,7 @@
     <string name="power_screen_on">Screen On</string>
     <string name="power_always">Always On</string>
     <string name="power_desc_smart" formatted="false">Recommended: sleeps at ~0% drain when screen is off, wakes for 8 s via hardware Significant Motion when you pick up the phone.</string>
+    <string name="power_desc_smart_unavailable">This device lacks a hardware Significant Motion sensor, so Smart Wake only listens while screen or flashlight is on. Use Always On for screen-off chops.</string>
     <string name="power_desc_screen_on">Only listens while screen is on or flashlight is lit. Minimal battery usage.</string>
     <string name="power_desc_always">Keeps 100 Hz motion listener active even with screen off. Instant response anytime, higher battery usage.</string>
 

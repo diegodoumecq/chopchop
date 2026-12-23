@@ -49,6 +49,7 @@ class ChopListenerService : Service(), SensorEventListener {
         private const val ALWAYS_ON_WAKELOCK_MS = 12 * 60 * 60 * 1000L
         private const val HAPTIC_SUPPRESS_MS = 350L
         private const val PROXIMITY_NEAR_CM = 5.0f
+        private const val PROXIMITY_INITIAL_SETTLE_MS = 250L
 
         fun ensureListenerChannel(context: Context) {
             val appContext = context.applicationContext
@@ -104,7 +105,22 @@ class ChopListenerService : Service(), SensorEventListener {
             }
         }
 
+        fun hasMotionSensor(context: Context): Boolean {
+            val sm = context.applicationContext.getSystemService(SENSOR_SERVICE) as SensorManager
+            return sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null ||
+                sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
+        }
+
+        fun hasSignificantMotionSensor(context: Context): Boolean {
+            val sm = context.applicationContext.getSystemService(SENSOR_SERVICE) as SensorManager
+            return sm.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION) != null
+        }
+
         fun start(context: Context): Boolean {
+            if (!hasMotionSensor(context)) {
+                Prefs.setServiceEnabled(context, false)
+                return false
+            }
             val intent = Intent(context, ChopListenerService::class.java).setAction(ACTION_START)
             return try {
                 ContextCompat.startForegroundService(context, intent)
@@ -116,7 +132,6 @@ class ChopListenerService : Service(), SensorEventListener {
 
         fun stop(context: Context) {
             Prefs.setServiceEnabled(context, false)
-            if (!isRunning) return
             context.stopService(Intent(context, ChopListenerService::class.java))
         }
 
@@ -149,7 +164,10 @@ class ChopListenerService : Service(), SensorEventListener {
     private var sigMotionArmed = false
     private var smartWakeActiveUntilMs = 0L
     private var isProximityNear = false
+    private var proximityReadingReceived = false
+    private var proximityRegisteredAtMs = 0L
     private var isScreenOn = true
+    private var lastMotionSampleMs = 0L
     private var lastTelemetryDispatchMs = 0L
 
     private val smartWakeTimeoutRunnable = Runnable {
@@ -161,6 +179,9 @@ class ChopListenerService : Service(), SensorEventListener {
         if (enabled) {
             smartWakeActiveUntilMs = 0L
             mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
+        }
+        if (motionRegistered && lastMotionSampleMs > 0L) {
+            chopDetector.suppressFor(lastMotionSampleMs, HAPTIC_SUPPRESS_MS)
         }
         if (isRunning) {
             updateSensorSubscriptions()
@@ -204,7 +225,6 @@ class ChopListenerService : Service(), SensorEventListener {
         super.onCreate()
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         powerManager = getSystemService(POWER_SERVICE) as PowerManager
-        isScreenOn = powerManager.isInteractive
 
         val linear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
         if (linear != null) {
@@ -231,6 +251,7 @@ class ChopListenerService : Service(), SensorEventListener {
 
         ensureListenerChannel(this)
         registerScreenReceiver()
+        isScreenOn = powerManager.isInteractive
         applyPreferences()
     }
 
@@ -242,13 +263,17 @@ class ChopListenerService : Service(), SensorEventListener {
                 return START_NOT_STICKY
             }
             ACTION_REFRESH_CONFIG -> {
+                if (!Prefs.isServiceEnabled(this) || motionSensor == null) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 if (!ensureForeground()) return START_NOT_STICKY
                 applyPreferences()
                 updateSensorSubscriptions()
                 return START_STICKY
             }
             null -> {
-                if (!Prefs.isServiceEnabled(this)) {
+                if (!Prefs.isServiceEnabled(this) || motionSensor == null) {
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -258,8 +283,13 @@ class ChopListenerService : Service(), SensorEventListener {
                 return START_STICKY
             }
             else -> {
-                Prefs.setServiceEnabled(this, true)
+                if (motionSensor == null) {
+                    Prefs.setServiceEnabled(this, false)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 if (!ensureForeground()) return START_NOT_STICKY
+                Prefs.setServiceEnabled(this, true)
                 applyPreferences()
                 updateSensorSubscriptions()
                 return START_STICKY
@@ -291,6 +321,7 @@ class ChopListenerService : Service(), SensorEventListener {
             Sensor.TYPE_PROXIMITY -> {
                 val maxRange = event.sensor.maximumRange
                 val nearCutoff = minOf(maxRange * 0.8f, PROXIMITY_NEAR_CM)
+                proximityReadingReceived = true
                 isProximityNear = maxRange > 0f && event.values[0] < nearCutoff
             }
             Sensor.TYPE_GYROSCOPE -> {
@@ -302,6 +333,7 @@ class ChopListenerService : Service(), SensorEventListener {
                 )
             }
             Sensor.TYPE_LINEAR_ACCELERATION, Sensor.TYPE_ACCELEROMETER -> {
+                lastMotionSampleMs = sampleMs
                 val triggered = if (event.sensor.type == Sensor.TYPE_LINEAR_ACCELERATION) {
                     chopDetector.onLinearSample(
                         event.values[0],
@@ -327,7 +359,7 @@ class ChopListenerService : Service(), SensorEventListener {
                 }
 
                 if (triggered) {
-                    handleChopDetected(sampleMs)
+                    handleChopDetected()
                 }
             }
         }
@@ -335,17 +367,28 @@ class ChopListenerService : Service(), SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    private fun handleChopDetected(sampleMs: Long) {
+    private fun handleChopDetected() {
         val currentlyOn = torchController.isTorchOn
-        if (!currentlyOn && Prefs.isPocketGuardEnabled(this) && isProximityNear) {
+        if (!currentlyOn && isPocketBlocked()) {
             return
         }
 
         val nextState = !currentlyOn
         if (torchController.setTorch(nextState)) {
-            chopDetector.suppressFor(sampleMs, HAPTIC_SUPPRESS_MS)
             HapticHelper.vibrateToggle(this, nextState)
         }
+    }
+
+    private fun isPocketBlocked(): Boolean {
+        if (!Prefs.isPocketGuardEnabled(this) || proximitySensor == null) return false
+        if (isProximityNear) return true
+        if (proximityRegistered && !proximityReadingReceived) {
+            val elapsedSinceReg = SystemClock.elapsedRealtime() - proximityRegisteredAtMs
+            if (elapsedSinceReg < PROXIMITY_INITIAL_SETTLE_MS) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun ensureForeground(): Boolean {
@@ -395,12 +438,10 @@ class ChopListenerService : Service(), SensorEventListener {
                 registerProximity()
             } else {
                 unregisterProximity()
-                isProximityNear = false
             }
         } else {
             unregisterMotionSensors()
             unregisterProximity()
-            isProximityNear = false
             if (!screenOn && powerMode == PowerMode.SMART_WAKE && significantMotion != null) {
                 armSignificantMotion()
             } else {
@@ -464,15 +505,18 @@ class ChopListenerService : Service(), SensorEventListener {
             sensorManager.unregisterListener(this, gyroSensor)
             gyroRegistered = false
         }
+        lastMotionSampleMs = 0L
     }
 
     private fun registerProximity() {
         val sensor = proximitySensor ?: return
         if (!proximityRegistered) {
+            proximityReadingReceived = false
+            proximityRegisteredAtMs = SystemClock.elapsedRealtime()
             proximityRegistered = sensorManager.registerListener(
                 this,
                 sensor,
-                SensorManager.SENSOR_DELAY_NORMAL
+                SensorManager.SENSOR_DELAY_FASTEST
             )
         }
     }
@@ -482,6 +526,8 @@ class ChopListenerService : Service(), SensorEventListener {
             sensorManager.unregisterListener(this, proximitySensor)
             proximityRegistered = false
         }
+        proximityReadingReceived = false
+        isProximityNear = false
     }
 
     private fun armSignificantMotion() {

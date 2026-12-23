@@ -277,4 +277,31 @@ class ChopDetectorTest {
         assertEquals(ChopDetector.Phase.IDLE, detector.lastTelemetry.phase)
         assertEquals(ChopDetector.RejectReason.LOW_GYRO_Z, detector.lastTelemetry.lastRejectReason)
     }
+
+    @Test
+    fun gyroSlightlyLeadingLinearAccelerationStillValidatesChop() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
+
+        // Raw gyro arrives with timestamp 15ms ahead of fused linear acceleration
+        detector.onGyroSample(0.2f, 0.2f, 5.8f, 1015L)
+        assertFalse(detector.onLinearSample(-20f, 5f, 1f, 1000L))
+        assertEquals(ChopDetector.Phase.CHOP1_WAIT_BRAKE, detector.lastTelemetry.phase)
+        assertFalse(detector.onLinearSample(16f, 3f, 1f, 1090L))
+        assertEquals(ChopDetector.Phase.WAIT_CHOP2, detector.lastTelemetry.phase)
+
+        detector.onGyroSample(0.2f, 0.2f, 5.8f, 1235L)
+        assertFalse(detector.onLinearSample(-19f, 5f, 1f, 1220L))
+        assertEquals(ChopDetector.Phase.CHOP2_WAIT_BRAKE, detector.lastTelemetry.phase)
+        assertTrue(detector.onLinearSample(16f, 3f, 1f, 1310L))
+    }
+
+    @Test
+    fun gyroFarInFutureBeyondLeadToleranceIsIgnored() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
+        detector.onGyroSample(0.2f, 0.2f, 6.5f, 1080L)
+
+        assertFalse(detector.onLinearSample(-20f, 5f, 1f, 1000L))
+        assertEquals(ChopDetector.Phase.IDLE, detector.lastTelemetry.phase)
+        assertEquals(ChopDetector.RejectReason.LOW_GYRO_Z, detector.lastTelemetry.lastRejectReason)
+    }
 }

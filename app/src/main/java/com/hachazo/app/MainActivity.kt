@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
@@ -73,7 +74,9 @@ class MainActivity : Activity() {
 
     private lateinit var torchController: TorchController
     private var isRenderingOptions = false
+    private var isTrackingBrightness = false
     private var lastAppliedStrengthLevel = -1
+    private var lastTriggeredUiElapsedMs = 0L
     private var waitingNotificationPermission = false
 
     private val torchStateListener: (Boolean) -> Unit = {
@@ -231,7 +234,14 @@ class MainActivity : Activity() {
                 val percent = (progress + 10).coerceIn(10, 100)
                 if (fromUser) {
                     val level = torchController.percentToStrengthLevel(percent)
-                    if (level != lastAppliedStrengthLevel) {
+                    if (!isTrackingBrightness) {
+                        Prefs.setBrightnessPercent(this@MainActivity, percent)
+                        if (level != lastAppliedStrengthLevel) {
+                            lastAppliedStrengthLevel = level
+                            torchController.applyLiveBrightness(percent)
+                        }
+                        torchController.requestTileUpdate()
+                    } else if (level != lastAppliedStrengthLevel) {
                         lastAppliedStrengthLevel = level
                         Prefs.setBrightnessPercent(this@MainActivity, percent)
                         torchController.applyLiveBrightness(percent)
@@ -241,11 +251,13 @@ class MainActivity : Activity() {
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isTrackingBrightness = true
                 val percent = ((seekBar?.progress ?: 0) + 10).coerceIn(10, 100)
                 lastAppliedStrengthLevel = torchController.percentToStrengthLevel(percent)
             }
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isTrackingBrightness = false
                 val percent = ((seekBar?.progress ?: 0) + 10).coerceIn(10, 100)
                 val level = torchController.percentToStrengthLevel(percent)
                 Prefs.setBrightnessPercent(this@MainActivity, percent)
@@ -387,11 +399,13 @@ class MainActivity : Activity() {
                 ChopListenerService.usingLinearAcceleration && ChopListenerService.usingGyroscope ->
                     R.string.sensor_info_linear_gyro
                 ChopListenerService.usingLinearAcceleration -> R.string.sensor_info_linear
+                ChopListenerService.usingGyroscope -> R.string.sensor_info_raw_gyro
                 else -> R.string.sensor_info_raw
             }
         )
 
         if (!running) {
+            lastTriggeredUiElapsedMs = 0L
             progressChopMeter.progress = 0
             val current = Prefs.getSensitivity(this)
             txtChopMeter.text = getString(
@@ -459,8 +473,17 @@ class MainActivity : Activity() {
         val gzStr = String.format(Locale.US, "%.1f", telemetry.recentPeakGyroZRadS)
         val threshStr = String.format(Locale.US, "%.1f", telemetry.thresholdXMs2)
 
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (telemetry.triggeredNow) {
+            lastTriggeredUiElapsedMs = nowElapsed
+        }
+        val showTriggered = telemetry.triggeredNow ||
+            (telemetry.phase == ChopDetector.Phase.COOLDOWN &&
+                lastTriggeredUiElapsedMs > 0L &&
+                nowElapsed - lastTriggeredUiElapsedMs <= 1200L)
+
         val status = when {
-            telemetry.triggeredNow -> getString(R.string.chop_meter_triggered)
+            showTriggered -> getString(R.string.chop_meter_triggered)
             telemetry.phase == ChopDetector.Phase.CHOP1_WAIT_BRAKE ->
                 getString(R.string.chop_meter_chop1_brake)
             telemetry.phase == ChopDetector.Phase.WAIT_CHOP2 ->
@@ -497,7 +520,11 @@ class MainActivity : Activity() {
         styleChoice(btnPowerAlways, mode == PowerMode.ALWAYS_ON)
         txtPowerDesc.setText(
             when (mode) {
-                PowerMode.SMART_WAKE -> R.string.power_desc_smart
+                PowerMode.SMART_WAKE -> if (ChopListenerService.hasSignificantMotionSensor(this)) {
+                    R.string.power_desc_smart
+                } else {
+                    R.string.power_desc_smart_unavailable
+                }
                 PowerMode.SCREEN_ON_ONLY -> R.string.power_desc_screen_on
                 PowerMode.ALWAYS_ON -> R.string.power_desc_always
             }

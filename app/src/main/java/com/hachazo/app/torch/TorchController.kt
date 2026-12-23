@@ -89,7 +89,7 @@ class TorchController private constructor(context: Context) {
             isTorchOn = enabled
             hasSyncedState = true
             if (enabled) {
-                if (!wasOn || changed) {
+                if (changed) {
                     scheduleAutoShutoff()
                 }
             } else {

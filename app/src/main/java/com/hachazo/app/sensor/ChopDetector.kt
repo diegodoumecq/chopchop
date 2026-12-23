@@ -39,6 +39,7 @@ class ChopDetector(
     private val minBetweenBrakeAndChop2Ms: Long = 45L,
     private val maxDoubleChopWindowMs: Long = 850L,
     private val gyroWindowMs: Long = 180L,
+    private val maxGyroLeadMs: Long = 30L,
     private val cooldownMs: Long = 1100L,
     private val rawWarmupMs: Long = 80L
 ) {
@@ -78,7 +79,8 @@ class ChopDetector(
 
     // Fixed time-bucketed sliding window of gyro peaks (Hz-independent, zero allocations)
     private val gyroBucketMs = 10L
-    private val gyroBucketCount = ((gyroWindowMs + gyroBucketMs - 1L) / gyroBucketMs).toInt() + 2
+    private val gyroBucketCount =
+        ((gyroWindowMs + maxGyroLeadMs + gyroBucketMs - 1L) / gyroBucketMs).toInt() + 2
     private val gyroBucketIds = LongArray(gyroBucketCount) { Long.MIN_VALUE }
     private val gyroBucketMaxX = FloatArray(gyroBucketCount)
     private val gyroBucketMaxY = FloatArray(gyroBucketCount)
@@ -375,7 +377,7 @@ class ChopDetector(
     }
 
     private fun updateRecentGyroPeaks(nowMs: Long) {
-        val maxBucketId = gyroBucketId(nowMs)
+        val maxBucketId = gyroBucketId(nowMs + maxGyroLeadMs)
         val minBucketId = gyroBucketId(nowMs - gyroWindowMs)
         var mx = 0f
         var my = 0f
