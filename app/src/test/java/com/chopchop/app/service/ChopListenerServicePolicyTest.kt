@@ -46,4 +46,12 @@ class ChopListenerServicePolicyTest {
         // Once far reading arrives -> allows immediately even at 10ms
         assertFalse(ChopListenerService.isPocketGuardBlocked(true, true, false, true, true, 10L))
     }
+
+    @Test
+    fun shouldForceForegroundCallHonorsStartForegroundServiceContract() {
+        assertTrue(ChopListenerService.shouldForceForegroundCall(ChopListenerService.ACTION_START))
+        assertTrue(ChopListenerService.shouldForceForegroundCall(null))
+        assertFalse(ChopListenerService.shouldForceForegroundCall(ChopListenerService.ACTION_REFRESH_CONFIG))
+        assertFalse(ChopListenerService.shouldForceForegroundCall(ChopListenerService.ACTION_STOP))
+    }
 }

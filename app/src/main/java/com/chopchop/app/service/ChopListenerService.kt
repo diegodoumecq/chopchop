@@ -148,6 +148,9 @@ class ChopListenerService : Service(), SensorEventListener {
                 elapsedSinceProximityRegMs in 0L until PROXIMITY_INITIAL_SETTLE_MS
         }
 
+        internal fun shouldForceForegroundCall(action: String?): Boolean =
+            action != ACTION_REFRESH_CONFIG && action != ACTION_STOP
+
         fun start(context: Context): Boolean {
             if (!hasMotionSensor(context)) {
                 Prefs.setServiceEnabled(context, false)
@@ -280,7 +283,8 @@ class ChopListenerService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        return when (intent?.action) {
+        val action = intent?.action
+        return when (action) {
             ACTION_STOP -> {
                 Prefs.setServiceEnabled(this, false)
                 stopSelf()
@@ -291,7 +295,10 @@ class ChopListenerService : Service(), SensorEventListener {
                     stopSelf()
                     START_NOT_STICKY
                 } else {
-                    startOrRefreshForeground(persistEnabled = false)
+                    startOrRefreshForeground(
+                        persistEnabled = false,
+                        forceForegroundCall = shouldForceForegroundCall(action)
+                    )
                 }
             }
             else -> {
@@ -300,14 +307,20 @@ class ChopListenerService : Service(), SensorEventListener {
                     stopSelf()
                     START_NOT_STICKY
                 } else {
-                    startOrRefreshForeground(persistEnabled = true)
+                    startOrRefreshForeground(
+                        persistEnabled = true,
+                        forceForegroundCall = shouldForceForegroundCall(action)
+                    )
                 }
             }
         }
     }
 
-    private fun startOrRefreshForeground(persistEnabled: Boolean): Int {
-        if (!ensureForeground()) return START_NOT_STICKY
+    private fun startOrRefreshForeground(
+        persistEnabled: Boolean,
+        forceForegroundCall: Boolean
+    ): Int {
+        if (!ensureForeground(forceForegroundCall)) return START_NOT_STICKY
         if (persistEnabled) {
             Prefs.setServiceEnabled(this, true)
         }
@@ -399,8 +412,8 @@ class ChopListenerService : Service(), SensorEventListener {
         elapsedSinceProximityRegMs = SystemClock.elapsedRealtime() - proximityRegisteredAtMs
     )
 
-    private fun ensureForeground(): Boolean {
-        if (isRunning) return true
+    private fun ensureForeground(forceCall: Boolean): Boolean {
+        if (isRunning && !forceCall) return true
         return try {
             val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -408,11 +421,15 @@ class ChopListenerService : Service(), SensorEventListener {
                 0
             }
             ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), fgsType)
+            val wasRunning = isRunning
             isRunning = true
-            notifyStateListeners()
+            if (!wasRunning) {
+                notifyStateListeners()
+            }
             true
         } catch (_: RuntimeException) {
             isRunning = false
+            notifyStateListeners()
             stopSelf()
             false
         }
