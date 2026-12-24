@@ -18,6 +18,7 @@ import android.hardware.TriggerEvent
 import android.hardware.TriggerEventListener
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
@@ -191,15 +192,21 @@ class ChopListenerService : Service(), SensorEventListener {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private lateinit var sensorThread: HandlerThread
+    private lateinit var sensorHandler: Handler
     private val chopDetector = ChopDetector()
 
     private var motionRegistered = false
     private var gyroRegistered = false
+    @Volatile
     private var proximityRegistered = false
     private var sigMotionArmed = false
     private var smartWakeActiveUntilMs = 0L
+    @Volatile
     private var isProximityNear = false
+    @Volatile
     private var proximityReadingReceived = false
+    @Volatile
     private var proximityRegisteredAtMs = 0L
     private var isScreenOn = true
     private var lastMotionSampleMs = 0L
@@ -214,8 +221,12 @@ class ChopListenerService : Service(), SensorEventListener {
             smartWakeActiveUntilMs = 0L
             mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
         }
-        if (motionRegistered && lastMotionSampleMs > 0L) {
-            chopDetector.suppressFor(lastMotionSampleMs, HAPTIC_SUPPRESS_MS)
+        if (motionRegistered) {
+            sensorHandler.post {
+                if (lastMotionSampleMs > 0L) {
+                    chopDetector.suppressFor(lastMotionSampleMs, HAPTIC_SUPPRESS_MS)
+                }
+            }
         }
         if (isRunning) {
             updateSensorSubscriptions()
@@ -257,6 +268,9 @@ class ChopListenerService : Service(), SensorEventListener {
 
     override fun onCreate() {
         super.onCreate()
+        sensorThread = HandlerThread("ChopSensorThread").apply { start() }
+        sensorHandler = Handler(sensorThread.looper)
+
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         powerManager = getSystemService(POWER_SERVICE) as PowerManager
 
@@ -331,10 +345,12 @@ class ChopListenerService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         isRunning = false
-        mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
+        mainHandler.removeCallbacksAndMessages(null)
         unregisterMotionSensors()
         unregisterProximity()
         cancelSignificantMotion()
+        sensorHandler.removeCallbacksAndMessages(null)
+        sensorThread.quitSafely()
         releaseWakeLock()
         try {
             unregisterReceiver(screenReceiver)
@@ -383,7 +399,11 @@ class ChopListenerService : Service(), SensorEventListener {
                 }
 
                 if (triggered) {
-                    handleChopDetected()
+                    mainHandler.post {
+                        if (isRunning) {
+                            handleChopDetected()
+                        }
+                    }
                 }
             }
         }
@@ -492,11 +512,15 @@ class ChopListenerService : Service(), SensorEventListener {
     private fun registerMotionSensors() {
         val sensor = motionSensor ?: return
         if (!motionRegistered) {
-            chopDetector.reset()
+            sensorHandler.post {
+                chopDetector.reset()
+                lastMotionSampleMs = 0L
+            }
             motionRegistered = sensorManager.registerListener(
                 this,
                 sensor,
-                MOTION_SAMPLING_US
+                MOTION_SAMPLING_US,
+                sensorHandler
             )
         }
         val gyro = gyroSensor
@@ -504,7 +528,8 @@ class ChopListenerService : Service(), SensorEventListener {
             gyroRegistered = sensorManager.registerListener(
                 this,
                 gyro,
-                MOTION_SAMPLING_US
+                MOTION_SAMPLING_US,
+                sensorHandler
             )
         }
         chopDetector.requireGyro = gyro != null && gyroRegistered
@@ -519,7 +544,7 @@ class ChopListenerService : Service(), SensorEventListener {
             sensorManager.unregisterListener(this, gyroSensor)
             gyroRegistered = false
         }
-        lastMotionSampleMs = 0L
+        sensorHandler.post { lastMotionSampleMs = 0L }
     }
 
     private fun registerProximity() {
@@ -530,7 +555,8 @@ class ChopListenerService : Service(), SensorEventListener {
             proximityRegistered = sensorManager.registerListener(
                 this,
                 sensor,
-                SensorManager.SENSOR_DELAY_FASTEST
+                SensorManager.SENSOR_DELAY_FASTEST,
+                sensorHandler
             )
         }
     }
