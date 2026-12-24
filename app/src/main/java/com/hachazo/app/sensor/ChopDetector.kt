@@ -106,9 +106,10 @@ class ChopDetector(
     private var recentPeakY = 0f
     private var recentPeakZ = 0f
     private var recentPeakGz = 0f
-    private var recentPeakTimeMs = 0L
+    private var recentPeakWindowStartMs = Long.MIN_VALUE
     private var lastRejectReason = RejectReason.NONE
-    private var lastRejectTimeMs = 0L
+    private var lastRejectTimeMs = Long.MIN_VALUE
+    private val displayHoldMs = 2000L
 
     /**
      * Built lazily on read so the 100 Hz sensor hot path performs zero heap allocations
@@ -146,9 +147,9 @@ class ChopDetector(
         recentPeakY = 0f
         recentPeakZ = 0f
         recentPeakGz = 0f
-        recentPeakTimeMs = 0L
+        recentPeakWindowStartMs = Long.MIN_VALUE
         lastRejectReason = RejectReason.NONE
-        lastRejectTimeMs = 0L
+        lastRejectTimeMs = Long.MIN_VALUE
         recordTelemetryState(0f, false)
     }
 
@@ -235,20 +236,20 @@ class ChopDetector(
         val maxGy = recentGyroMaxY
         val maxGz = recentGyroMaxZ
 
-        // Decay UI display peaks every 1.5s
-        if (timestampMs - recentPeakTimeMs > 1500L) {
+        // Reset UI display peaks on a fixed cadence so minor axis noise cannot keep stale peaks alive
+        if (recentPeakWindowStartMs == Long.MIN_VALUE || timestampMs - recentPeakWindowStartMs > displayHoldMs) {
             recentPeakX = ax
             recentPeakY = ay
             recentPeakZ = az
             recentPeakGz = maxGz
-            recentPeakTimeMs = timestampMs
+            recentPeakWindowStartMs = timestampMs
         } else {
-            if (ax > recentPeakX) { recentPeakX = ax; recentPeakTimeMs = timestampMs }
-            if (ay > recentPeakY) { recentPeakY = ay; recentPeakTimeMs = timestampMs }
-            if (az > recentPeakZ) { recentPeakZ = az; recentPeakTimeMs = timestampMs }
-            if (maxGz > recentPeakGz) { recentPeakGz = maxGz; recentPeakTimeMs = timestampMs }
+            if (ax > recentPeakX) recentPeakX = ax
+            if (ay > recentPeakY) recentPeakY = ay
+            if (az > recentPeakZ) recentPeakZ = az
+            if (maxGz > recentPeakGz) recentPeakGz = maxGz
         }
-        if (timestampMs - lastRejectTimeMs > 1500L) {
+        if (lastRejectTimeMs != Long.MIN_VALUE && timestampMs - lastRejectTimeMs > displayHoldMs) {
             lastRejectReason = RejectReason.NONE
         }
 

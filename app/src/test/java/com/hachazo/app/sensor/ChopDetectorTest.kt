@@ -304,4 +304,18 @@ class ChopDetectorTest {
         assertEquals(ChopDetector.Phase.IDLE, detector.lastTelemetry.phase)
         assertEquals(ChopDetector.RejectReason.LOW_GYRO_Z, detector.lastTelemetry.lastRejectReason)
     }
+
+    @Test
+    fun displayPeakWindowResetsEvenWhenAnotherAxisHasMinorNoise() {
+        val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
+        detector.onLinearSample(18f, 1f, 0.5f, 1000L)
+        assertEquals(18f, detector.lastTelemetry.recentPeakXMs2, 0.001f)
+
+        // Small bump on Y at 2500ms (inside 2000ms window) must not keep old X peak alive past 3000ms
+        detector.onLinearSample(0.5f, 2f, 0.5f, 2500L)
+        assertEquals(18f, detector.lastTelemetry.recentPeakXMs2, 0.001f)
+
+        detector.onLinearSample(1f, 0.5f, 0.5f, 3100L)
+        assertEquals(1f, detector.lastTelemetry.recentPeakXMs2, 0.001f)
+    }
 }

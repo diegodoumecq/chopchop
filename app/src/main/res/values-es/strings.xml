@@ -48,7 +48,7 @@
 
     <string name="section_power">Modo de batería en segundo plano</string>
     <string name="power_smart">Inteligente</string>
-    <string name="power_screen_on">Pantalla enc.</string>
+    <string name="power_screen_on">Con pantalla</string>
     <string name="power_always">Siempre activo</string>
     <string name="power_desc_smart" formatted="false">Recomendado: consume ~0% en reposo con pantalla apagada y despierta 8 s por hardware (Significant Motion) al levantar el teléfono.</string>
     <string name="power_desc_smart_unavailable">Este dispositivo no tiene sensor Significant Motion, por lo que Inteligente solo escucha con pantalla o linterna encendida. Usá Siempre activo para chop con pantalla apagada.</string>
@@ -73,7 +73,7 @@
     <string name="battery_exempt_hint">Uso de batería: Optimizado (tocá para poner Sin restricciones en GrapheneOS)</string>
     <string name="listener_notif_hide_hint">Ocultar notificación fija del detector (tocá para desactivar el canal en Android)</string>
 
-    <string name="footer_offline_format">Hachazo v%1$s • 100%% offline • Sin permiso de red</string>
+    <string name="footer_offline_format">Hachazo v%1$s • 100%% offline • Sin permisos de red</string>
 
     <string name="notif_listener_channel_name">Detector de chop en segundo plano</string>
     <string name="notif_listener_channel_desc">Notificación mínima requerida por Android; podés apagarla acá sin detener el detector</string>

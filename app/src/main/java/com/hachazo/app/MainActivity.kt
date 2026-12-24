@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -37,8 +39,11 @@ class MainActivity : Activity() {
     private companion object {
         const val REQ_NOTIFICATIONS = 101
         const val STATE_WAITING_NOTIF_PERM = "waiting_notification_permission"
+        const val TRIGGERED_UI_HOLD_MS = 2500L
     }
 
+    private lateinit var dotServiceStatus: View
+    private lateinit var dotTorchStatus: View
     private lateinit var txtServiceStatus: TextView
     private lateinit var txtTorchStatus: TextView
     private lateinit var txtSensorInfo: TextView
@@ -65,6 +70,9 @@ class MainActivity : Activity() {
     private lateinit var btnShutoff5m: Button
     private lateinit var btnShutoff10m: Button
 
+    private lateinit var rowPocketGuard: View
+    private lateinit var rowHaptic: View
+    private lateinit var rowBoot: View
     private lateinit var switchPocketGuard: Switch
     private lateinit var switchHaptic: Switch
     private lateinit var switchBoot: Switch
@@ -80,15 +88,15 @@ class MainActivity : Activity() {
     private var waitingNotificationPermission = false
 
     private val torchStateListener: (Boolean) -> Unit = {
-        runOnUiThread { renderStatus() }
+        runOnUiThread { if (!isDestroyed) renderStatus() }
     }
 
     private val serviceStateListener: () -> Unit = {
-        runOnUiThread { renderStatus() }
+        runOnUiThread { if (!isDestroyed) renderStatus() }
     }
 
     private val telemetryListener: (ChopDetector.Telemetry) -> Unit = { telemetry ->
-        runOnUiThread { renderTelemetry(telemetry) }
+        runOnUiThread { if (!isDestroyed) renderTelemetry(telemetry) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,7 +110,6 @@ class MainActivity : Activity() {
 
         bindViews()
         setupListeners()
-        renderAll()
 
         if (Prefs.consumeFirstLaunch(this)) {
             startListenerWithPermissionCheck()
@@ -175,6 +182,8 @@ class MainActivity : Activity() {
     }
 
     private fun bindViews() {
+        dotServiceStatus = findViewById(R.id.dotServiceStatus)
+        dotTorchStatus = findViewById(R.id.dotTorchStatus)
         txtServiceStatus = findViewById(R.id.txtServiceStatus)
         txtTorchStatus = findViewById(R.id.txtTorchStatus)
         txtSensorInfo = findViewById(R.id.txtSensorInfo)
@@ -201,6 +210,9 @@ class MainActivity : Activity() {
         btnShutoff5m = findViewById(R.id.btnShutoff5m)
         btnShutoff10m = findViewById(R.id.btnShutoff10m)
 
+        rowPocketGuard = findViewById(R.id.rowPocketGuard)
+        rowHaptic = findViewById(R.id.rowHaptic)
+        rowBoot = findViewById(R.id.rowBoot)
         switchPocketGuard = findViewById(R.id.switchPocketGuard)
         switchHaptic = findViewById(R.id.switchHaptic)
         switchBoot = findViewById(R.id.switchBoot)
@@ -228,10 +240,11 @@ class MainActivity : Activity() {
             renderStatus()
         }
 
-        seekBrightness.max = 90 // represents 10%..100%
+        seekBrightness.min = 10
+        seekBrightness.max = 100
         seekBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val percent = (progress + 10).coerceIn(10, 100)
+                val percent = progress.coerceIn(10, 100)
                 if (fromUser) {
                     val level = torchController.percentToStrengthLevel(percent)
                     if (!isTrackingBrightness) {
@@ -252,13 +265,13 @@ class MainActivity : Activity() {
 
             override fun onStartTrackingTouch(seekBar: SeekBar?) {
                 isTrackingBrightness = true
-                val percent = ((seekBar?.progress ?: 0) + 10).coerceIn(10, 100)
+                val percent = (seekBar?.progress ?: 10).coerceIn(10, 100)
                 lastAppliedStrengthLevel = torchController.percentToStrengthLevel(percent)
             }
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
                 isTrackingBrightness = false
-                val percent = ((seekBar?.progress ?: 0) + 10).coerceIn(10, 100)
+                val percent = (seekBar?.progress ?: 10).coerceIn(10, 100)
                 val level = torchController.percentToStrengthLevel(percent)
                 Prefs.setBrightnessPercent(this@MainActivity, percent)
                 if (level != lastAppliedStrengthLevel) {
@@ -281,6 +294,10 @@ class MainActivity : Activity() {
         btnShutoff2m.setOnClickListener { selectAutoShutoff(AutoShutoff.TWO_MIN) }
         btnShutoff5m.setOnClickListener { selectAutoShutoff(AutoShutoff.FIVE_MIN) }
         btnShutoff10m.setOnClickListener { selectAutoShutoff(AutoShutoff.TEN_MIN) }
+
+        rowPocketGuard.setOnClickListener { switchPocketGuard.toggle() }
+        rowHaptic.setOnClickListener { switchHaptic.toggle() }
+        rowBoot.setOnClickListener { switchBoot.toggle() }
 
         switchPocketGuard.setOnCheckedChangeListener { _, checked ->
             if (isRenderingOptions) return@setOnCheckedChangeListener
@@ -386,12 +403,22 @@ class MainActivity : Activity() {
 
     private fun renderStatus() {
         val running = ChopListenerService.isRunning
+        dotServiceStatus.backgroundTintList = ColorStateList.valueOf(
+            getColor(if (running) R.color.status_active else R.color.text_secondary)
+        )
         txtServiceStatus.setText(
             if (running) R.string.status_service_running else R.string.status_service_stopped
         )
         btnToggleService.setText(
             if (running) R.string.btn_stop_listener else R.string.btn_start_listener
         )
+        btnToggleService.setBackgroundResource(
+            if (running) R.drawable.bg_button_subtle else R.drawable.bg_button_primary
+        )
+        btnToggleService.setTextColor(
+            getColor(if (running) R.color.text_primary else R.color.accent_dark_text)
+        )
+        btnToggleService.setTypeface(null, if (running) Typeface.NORMAL else Typeface.BOLD)
 
         txtSensorInfo.setText(
             when {
@@ -407,25 +434,43 @@ class MainActivity : Activity() {
         if (!running) {
             lastTriggeredUiElapsedMs = 0L
             progressChopMeter.progress = 0
-            val current = Prefs.getSensitivity(this)
-            txtChopMeter.text = getString(
-                R.string.chop_meter_idle,
-                String.format(Locale.US, "%.1f", current.thresholdXMs2)
-            )
+            renderChopMeterIdle()
         }
 
         if (!torchController.hasTorch()) {
+            dotTorchStatus.backgroundTintList = ColorStateList.valueOf(getColor(R.color.text_secondary))
             txtTorchStatus.setText(R.string.status_no_torch)
+            txtTorchStatus.setTextColor(getColor(R.color.text_secondary))
+            txtTorchStatus.setTypeface(null, Typeface.NORMAL)
             btnToggleTorch.isEnabled = false
+            btnToggleTorch.alpha = 0.45f
+            btnToggleTorch.setBackgroundResource(R.drawable.bg_button_subtle)
+            btnToggleTorch.setTextColor(getColor(R.color.text_primary))
+            btnToggleTorch.setTypeface(null, Typeface.NORMAL)
         } else {
             btnToggleTorch.isEnabled = true
+            btnToggleTorch.alpha = 1.0f
             val on = torchController.isTorchOn
+            dotTorchStatus.backgroundTintList = ColorStateList.valueOf(
+                getColor(if (on) R.color.accent_torch_on else R.color.text_secondary)
+            )
             txtTorchStatus.setText(
                 if (on) R.string.status_torch_on else R.string.status_torch_off
             )
+            txtTorchStatus.setTextColor(
+                getColor(if (on) R.color.accent_torch_on else R.color.text_secondary)
+            )
+            txtTorchStatus.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
             btnToggleTorch.setText(
                 if (on) R.string.btn_turn_off_torch else R.string.btn_turn_on_torch
             )
+            btnToggleTorch.setBackgroundResource(
+                if (on) R.drawable.bg_button_torch_on else R.drawable.bg_button_subtle
+            )
+            btnToggleTorch.setTextColor(
+                getColor(if (on) R.color.accent_dark_text else R.color.text_primary)
+            )
+            btnToggleTorch.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
         }
     }
 
@@ -436,7 +481,7 @@ class MainActivity : Activity() {
         }
         cardBrightness.visibility = View.VISIBLE
         val percent = Prefs.getBrightnessPercent(this)
-        seekBrightness.progress = (percent - 10).coerceIn(0, 90)
+        seekBrightness.progress = percent
         renderBrightnessLabel(percent)
     }
 
@@ -455,9 +500,15 @@ class MainActivity : Activity() {
         styleChoice(btnSensLow, current == Sensitivity.LOW)
         styleChoice(btnSensMed, current == Sensitivity.MEDIUM)
         styleChoice(btnSensHigh, current == Sensitivity.HIGH)
+        if (!ChopListenerService.isRunning) {
+            renderChopMeterIdle(current)
+        }
+    }
+
+    private fun renderChopMeterIdle(sensitivity: Sensitivity = Prefs.getSensitivity(this)) {
         txtChopMeter.text = getString(
             R.string.chop_meter_idle,
-            String.format(Locale.US, "%.1f", current.thresholdXMs2)
+            String.format(Locale.US, "%.1f", sensitivity.thresholdXMs2)
         )
     }
 
@@ -478,9 +529,11 @@ class MainActivity : Activity() {
             lastTriggeredUiElapsedMs = nowElapsed
         }
         val showTriggered = telemetry.triggeredNow ||
-            (telemetry.phase == ChopDetector.Phase.COOLDOWN &&
-                lastTriggeredUiElapsedMs > 0L &&
-                nowElapsed - lastTriggeredUiElapsedMs <= 1200L)
+            (lastTriggeredUiElapsedMs > 0L &&
+                nowElapsed - lastTriggeredUiElapsedMs <= TRIGGERED_UI_HOLD_MS &&
+                (telemetry.phase == ChopDetector.Phase.COOLDOWN ||
+                    (telemetry.phase == ChopDetector.Phase.IDLE &&
+                        telemetry.lastRejectReason == ChopDetector.RejectReason.NONE)))
 
         val status = when {
             showTriggered -> getString(R.string.chop_meter_triggered)
@@ -540,6 +593,9 @@ class MainActivity : Activity() {
     }
 
     private fun renderOptions() {
+        rowPocketGuard.visibility =
+            if (ChopListenerService.hasProximitySensor(this)) View.VISIBLE else View.GONE
+
         isRenderingOptions = true
         try {
             switchPocketGuard.isChecked = Prefs.isPocketGuardEnabled(this)
@@ -554,6 +610,9 @@ class MainActivity : Activity() {
         txtBatteryStatus.setText(
             if (exempt) R.string.battery_exempt_ok else R.string.battery_exempt_hint
         )
+        txtBatteryStatus.setTextColor(
+            getColor(if (exempt) R.color.status_active else R.color.status_warn)
+        )
     }
 
     private fun renderFooter() {
@@ -561,6 +620,7 @@ class MainActivity : Activity() {
     }
 
     private fun styleChoice(button: Button, selected: Boolean) {
+        button.isSelected = selected
         button.setBackgroundResource(
             if (selected) R.drawable.bg_button_primary else R.drawable.bg_button_subtle
         )

@@ -7,5 +7,10 @@
     <color name="text_primary">#E4E4DE</color>
     <color name="text_secondary">#8E8E94</color>
     <color name="accent_offwhite">#E4E4DE</color>
+    <color name="accent_torch_on">#F2C96B</color>
     <color name="accent_dark_text">#111113</color>
+    <color name="status_active">#7DD3A8</color>
+    <color name="status_warn">#F2B866</color>
+    <color name="ripple_on_light">#33000000</color>
+    <color name="ripple_on_dark">#26FFFFFF</color>
 </resources>

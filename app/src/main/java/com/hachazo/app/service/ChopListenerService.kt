@@ -116,6 +116,54 @@ class ChopListenerService : Service(), SensorEventListener {
             return sm.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION) != null
         }
 
+        fun hasProximitySensor(context: Context): Boolean {
+            val sm = context.applicationContext.getSystemService(SENSOR_SERVICE) as SensorManager
+            return sm.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null
+        }
+
+        internal fun shouldListenMotion(
+            screenOn: Boolean,
+            torchOn: Boolean,
+            powerMode: PowerMode,
+            inSmartWakeWindow: Boolean
+        ): Boolean = when {
+            screenOn -> true
+            torchOn -> true
+            powerMode == PowerMode.ALWAYS_ON -> true
+            powerMode == PowerMode.SMART_WAKE && inSmartWakeWindow -> true
+            else -> false
+        }
+
+        internal fun computeWakeLockTimeoutMs(
+            screenOn: Boolean,
+            torchOn: Boolean,
+            powerMode: PowerMode,
+            autoShutoffMs: Long,
+            smartWakeRemainingMs: Long
+        ): Long = when {
+            screenOn -> 0L
+            powerMode == PowerMode.ALWAYS_ON -> ALWAYS_ON_WAKELOCK_MS
+            torchOn -> if (autoShutoffMs > 0L) autoShutoffMs + 10_000L else TORCH_ACTIVE_WAKELOCK_MS
+            powerMode == PowerMode.SMART_WAKE && smartWakeRemainingMs > 0L ->
+                smartWakeRemainingMs.coerceAtLeast(500L) + 500L
+            else -> 0L
+        }
+
+        internal fun isPocketGuardBlocked(
+            pocketGuardEnabled: Boolean,
+            hasProximitySensor: Boolean,
+            isProximityNear: Boolean,
+            proximityRegistered: Boolean,
+            proximityReadingReceived: Boolean,
+            elapsedSinceProximityRegMs: Long
+        ): Boolean {
+            if (!pocketGuardEnabled || !hasProximitySensor) return false
+            if (isProximityNear) return true
+            return proximityRegistered &&
+                !proximityReadingReceived &&
+                elapsedSinceProximityRegMs in 0L until PROXIMITY_INITIAL_SETTLE_MS
+        }
+
         fun start(context: Context): Boolean {
             if (!hasMotionSensor(context)) {
                 Prefs.setServiceEnabled(context, false)
@@ -256,45 +304,40 @@ class ChopListenerService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        return when (intent?.action) {
             ACTION_STOP -> {
                 Prefs.setServiceEnabled(this, false)
                 stopSelf()
-                return START_NOT_STICKY
+                START_NOT_STICKY
             }
-            ACTION_REFRESH_CONFIG -> {
+            ACTION_REFRESH_CONFIG, null -> {
                 if (!Prefs.isServiceEnabled(this) || motionSensor == null) {
                     stopSelf()
-                    return START_NOT_STICKY
+                    START_NOT_STICKY
+                } else {
+                    startOrRefreshForeground(persistEnabled = false)
                 }
-                if (!ensureForeground()) return START_NOT_STICKY
-                applyPreferences()
-                updateSensorSubscriptions()
-                return START_STICKY
-            }
-            null -> {
-                if (!Prefs.isServiceEnabled(this) || motionSensor == null) {
-                    stopSelf()
-                    return START_NOT_STICKY
-                }
-                if (!ensureForeground()) return START_NOT_STICKY
-                applyPreferences()
-                updateSensorSubscriptions()
-                return START_STICKY
             }
             else -> {
                 if (motionSensor == null) {
                     Prefs.setServiceEnabled(this, false)
                     stopSelf()
-                    return START_NOT_STICKY
+                    START_NOT_STICKY
+                } else {
+                    startOrRefreshForeground(persistEnabled = true)
                 }
-                if (!ensureForeground()) return START_NOT_STICKY
-                Prefs.setServiceEnabled(this, true)
-                applyPreferences()
-                updateSensorSubscriptions()
-                return START_STICKY
             }
         }
+    }
+
+    private fun startOrRefreshForeground(persistEnabled: Boolean): Int {
+        if (!ensureForeground()) return START_NOT_STICKY
+        if (persistEnabled) {
+            Prefs.setServiceEnabled(this, true)
+        }
+        applyPreferences()
+        updateSensorSubscriptions()
+        return START_STICKY
     }
 
     override fun onDestroy() {
@@ -379,17 +422,14 @@ class ChopListenerService : Service(), SensorEventListener {
         }
     }
 
-    private fun isPocketBlocked(): Boolean {
-        if (!Prefs.isPocketGuardEnabled(this) || proximitySensor == null) return false
-        if (isProximityNear) return true
-        if (proximityRegistered && !proximityReadingReceived) {
-            val elapsedSinceReg = SystemClock.elapsedRealtime() - proximityRegisteredAtMs
-            if (elapsedSinceReg < PROXIMITY_INITIAL_SETTLE_MS) {
-                return true
-            }
-        }
-        return false
-    }
+    private fun isPocketBlocked(): Boolean = isPocketGuardBlocked(
+        pocketGuardEnabled = Prefs.isPocketGuardEnabled(this),
+        hasProximitySensor = proximitySensor != null,
+        isProximityNear = isProximityNear,
+        proximityRegistered = proximityRegistered,
+        proximityReadingReceived = proximityReadingReceived,
+        elapsedSinceProximityRegMs = SystemClock.elapsedRealtime() - proximityRegisteredAtMs
+    )
 
     private fun ensureForeground(): Boolean {
         if (isRunning) return true
@@ -421,17 +461,17 @@ class ChopListenerService : Service(), SensorEventListener {
         val torchOn = torchController.isTorchOn
         val powerMode = Prefs.getPowerMode(this)
         val nowElapsed = SystemClock.elapsedRealtime()
-        val inSmartWakeWindow = nowElapsed < smartWakeActiveUntilMs
+        val smartWakeRemainingMs = (smartWakeActiveUntilMs - nowElapsed).coerceAtLeast(0L)
+        val inSmartWakeWindow = smartWakeRemainingMs > 0L
 
-        val shouldListenMotion = when {
-            screenOn -> true
-            torchOn -> true
-            powerMode == PowerMode.ALWAYS_ON -> true
-            powerMode == PowerMode.SMART_WAKE && inSmartWakeWindow -> true
-            else -> false
-        }
+        val listenMotion = shouldListenMotion(
+            screenOn = screenOn,
+            torchOn = torchOn,
+            powerMode = powerMode,
+            inSmartWakeWindow = inSmartWakeWindow
+        )
 
-        if (shouldListenMotion) {
+        if (listenMotion) {
             cancelSignificantMotion()
             registerMotionSensors()
             if (Prefs.isPocketGuardEnabled(this) && !torchOn) {
@@ -450,23 +490,17 @@ class ChopListenerService : Service(), SensorEventListener {
         }
 
         // Single source of truth for WakeLock ownership
-        when {
-            screenOn -> releaseWakeLock()
-            powerMode == PowerMode.ALWAYS_ON -> acquireTimedWakeLock(ALWAYS_ON_WAKELOCK_MS)
-            torchOn -> {
-                val shutoffMs = Prefs.getAutoShutoff(this).durationMs
-                val lockMs = if (shutoffMs > 0L) {
-                    shutoffMs + 10_000L
-                } else {
-                    TORCH_ACTIVE_WAKELOCK_MS
-                }
-                acquireTimedWakeLock(lockMs)
-            }
-            powerMode == PowerMode.SMART_WAKE && inSmartWakeWindow -> {
-                val remainingMs = (smartWakeActiveUntilMs - nowElapsed).coerceAtLeast(500L)
-                acquireTimedWakeLock(remainingMs + 500L)
-            }
-            else -> releaseWakeLock()
+        val wakeLockTimeoutMs = computeWakeLockTimeoutMs(
+            screenOn = screenOn,
+            torchOn = torchOn,
+            powerMode = powerMode,
+            autoShutoffMs = Prefs.getAutoShutoff(this).durationMs,
+            smartWakeRemainingMs = smartWakeRemainingMs
+        )
+        if (wakeLockTimeoutMs > 0L) {
+            acquireTimedWakeLock(wakeLockTimeoutMs)
+        } else {
+            releaseWakeLock()
         }
     }
 

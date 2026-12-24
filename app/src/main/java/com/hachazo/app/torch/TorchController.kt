@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.quicksettings.TileService
+import androidx.annotation.MainThread
 import com.hachazo.app.data.Prefs
 import com.hachazo.app.receiver.TorchActionReceiver
 import com.hachazo.app.service.TorchTileService
@@ -121,18 +122,22 @@ class TorchController private constructor(context: Context) {
 
     fun hasTorch(): Boolean = cameraId != null
 
+    @MainThread
     fun addListener(listener: (Boolean) -> Unit) {
         listeners.add(listener)
         updateCallbackRegistration()
     }
 
+    @MainThread
     fun removeListener(listener: (Boolean) -> Unit) {
         listeners.remove(listener)
         updateCallbackRegistration()
     }
 
+    @MainThread
     fun toggleTorch(): Boolean = setTorch(!isTorchOn)
 
+    @MainThread
     fun setTorch(
         enabled: Boolean,
         brightnessPercent: Int = Prefs.getBrightnessPercent(appContext)
@@ -192,11 +197,13 @@ class TorchController private constructor(context: Context) {
         return true
     }
 
+    @MainThread
     fun applyLiveBrightness(brightnessPercent: Int): Boolean {
         if (!isTorchOn || !supportsBrightness) return false
         return setTorch(true, brightnessPercent)
     }
 
+    @MainThread
     fun rescheduleAutoShutoff() {
         if (isTorchOn) {
             scheduleAutoShutoff()
@@ -223,27 +230,38 @@ class TorchController private constructor(context: Context) {
         val delayMs = Prefs.getAutoShutoff(appContext).durationMs
         if (delayMs > 0L) {
             mainHandler.postDelayed(autoShutoffRunnable, delayMs)
+            val pendingIntent = autoShutoffPendingIntent(createIfMissing = true) ?: return
             alarmManager.setAndAllowWhileIdle(
                 AlarmManager.ELAPSED_REALTIME_WAKEUP,
                 SystemClock.elapsedRealtime() + delayMs,
-                autoShutoffPendingIntent()
+                pendingIntent
             )
         }
     }
 
     private fun cancelAutoShutoff() {
         mainHandler.removeCallbacks(autoShutoffRunnable)
-        alarmManager.cancel(autoShutoffPendingIntent())
+        val existing = autoShutoffPendingIntent(createIfMissing = false)
+        if (existing != null) {
+            alarmManager.cancel(existing)
+            existing.cancel()
+        }
     }
 
-    private fun autoShutoffPendingIntent(): PendingIntent =
-        PendingIntent.getBroadcast(
+    private fun autoShutoffPendingIntent(createIfMissing: Boolean): PendingIntent? {
+        val flags = PendingIntent.FLAG_IMMUTABLE or if (createIfMissing) {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        } else {
+            PendingIntent.FLAG_NO_CREATE
+        }
+        return PendingIntent.getBroadcast(
             appContext,
             REQ_AUTO_SHUTOFF,
             Intent(appContext, TorchActionReceiver::class.java)
                 .setAction(TorchActionReceiver.ACTION_AUTO_SHUTOFF),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            flags
         )
+    }
 
     private fun dispatchStateChanged(enabled: Boolean) {
         for (listener in listeners) {
