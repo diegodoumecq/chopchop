@@ -21,6 +21,18 @@ class TorchControllerTest {
     }
 
     @Test
+    fun strengthLevelToPercentClampsAndScales() {
+        assertEquals(100, TorchController.strengthLevelToPercent(1, 1))
+        assertEquals(100, TorchController.strengthLevelToPercent(1, 0))
+        assertEquals(20, TorchController.strengthLevelToPercent(1, 5))
+        assertEquals(60, TorchController.strengthLevelToPercent(3, 5))
+        assertEquals(100, TorchController.strengthLevelToPercent(5, 5))
+        assertEquals(100, TorchController.strengthLevelToPercent(9, 5))
+        assertEquals(10, TorchController.strengthLevelToPercent(1, 100))
+        assertEquals(75, TorchController.strengthLevelToPercent(75, 100))
+    }
+
+    @Test
     fun staleOffCallbackIsIgnoredOnlyWithinPendingGraceWindow() {
         assertFalse(TorchController.shouldIgnoreStaleOffCallback(nowElapsedMs = 1000L, pendingTorchOnUntilMs = 0L))
         assertTrue(TorchController.shouldIgnoreStaleOffCallback(nowElapsedMs = 1000L, pendingTorchOnUntilMs = 1500L))

@@ -40,6 +40,12 @@ class TorchController private constructor(context: Context) {
             return ((clamped / 100.0) * maxStrengthLevel).roundToInt().coerceIn(1, maxStrengthLevel)
         }
 
+        fun strengthLevelToPercent(level: Int, maxStrengthLevel: Int): Int {
+            if (maxStrengthLevel <= 1) return 100
+            val clampedLevel = level.coerceIn(1, maxStrengthLevel)
+            return ((clampedLevel.toDouble() / maxStrengthLevel) * 100.0).roundToInt().coerceIn(10, 100)
+        }
+
         internal fun shouldIgnoreStaleOffCallback(
             nowElapsedMs: Long,
             pendingTorchOnUntilMs: Long
@@ -81,6 +87,9 @@ class TorchController private constructor(context: Context) {
     @Volatile
     private var pendingTorchOnUntilMs: Long = 0L
 
+    @Volatile
+    private var lastRequestedStrengthLevel: Int = -1
+
     private var registered = false
 
     private val autoShutoffRunnable = Runnable {
@@ -106,6 +115,7 @@ class TorchController private constructor(context: Context) {
                     scheduleAutoShutoff()
                 }
             } else {
+                lastRequestedStrengthLevel = -1
                 cancelAutoShutoff()
             }
             if (changed) {
@@ -118,6 +128,7 @@ class TorchController private constructor(context: Context) {
         override fun onTorchModeUnavailable(camId: String) {
             if (camId != cachedCameraId) return
             pendingTorchOnUntilMs = 0L
+            lastRequestedStrengthLevel = -1
             val changed = !hasSyncedState || isTorchOn
             isTorchOn = false
             hasSyncedState = true
@@ -127,6 +138,18 @@ class TorchController private constructor(context: Context) {
                 dispatchStateChanged(false)
             }
             updateCallbackRegistration()
+        }
+
+        override fun onTorchStrengthLevelChanged(camId: String, newStrengthLevel: Int) {
+            if (camId != cachedCameraId || !supportsBrightness) return
+            if (newStrengthLevel == lastRequestedStrengthLevel) return
+            val currentPrefsPercent = Prefs.getBrightnessPercent(appContext)
+            if (percentToStrengthLevel(currentPrefsPercent) == newStrengthLevel) return
+            val syncedPercent = strengthLevelToPercent(newStrengthLevel, maxStrengthLevel)
+            lastRequestedStrengthLevel = newStrengthLevel
+            Prefs.setBrightnessPercent(appContext, syncedPercent)
+            requestTileUpdate()
+            dispatchStateChanged(isTorchOn)
         }
     }
 
@@ -156,10 +179,12 @@ class TorchController private constructor(context: Context) {
         val previousOn = isTorchOn
         val wasSynced = hasSyncedState
 
+        var appliedLevel = -1
         val applied = try {
             if (enabled && supportsBrightness && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val level = percentToStrengthLevel(brightnessPercent)
                 cameraManager.turnOnTorchWithStrengthLevel(id, level)
+                appliedLevel = level
             } else {
                 cameraManager.setTorchMode(id, enabled)
             }
@@ -180,6 +205,7 @@ class TorchController private constructor(context: Context) {
 
         if (!applied) return false
 
+        lastRequestedStrengthLevel = if (enabled) appliedLevel else -1
         isTorchOn = enabled
         pendingTorchOnUntilMs = if (enabled && (!wasSynced || !previousOn)) {
             SystemClock.elapsedRealtime() + PENDING_TORCH_ON_GRACE_MS
