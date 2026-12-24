@@ -37,6 +37,7 @@ class TorchPowerButton @JvmOverloads constructor(
     private var litProgress: Float = 0f
     private var pressProgress: Float = 0f // 0 = resting, 1 = fully depressed
     private var pulseProgress: Float = 1f // 0..1 expanding ring
+    private var isPressedInside: Boolean = false
 
     private var litAnimator: ValueAnimator? = null
     private var pressAnimator: ValueAnimator? = null
@@ -364,18 +365,37 @@ class TorchPowerButton @JvmOverloads constructor(
         if (!isEnabled) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                isPressedInside = true
                 animatePressTo(1f, durationMs = 85L, overshoot = false)
                 return true
             }
-            MotionEvent.ACTION_UP -> {
+            MotionEvent.ACTION_MOVE -> {
                 val inside = event.x in 0f..width.toFloat() && event.y in 0f..height.toFloat()
-                animatePressTo(0f, durationMs = 280L, overshoot = true)
+                if (inside != isPressedInside) {
+                    isPressedInside = inside
+                    animatePressTo(
+                        target = if (inside) 1f else 0f,
+                        durationMs = if (inside) 85L else 180L,
+                        overshoot = false
+                    )
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                val inside = isPressedInside &&
+                    event.x in 0f..width.toFloat() &&
+                    event.y in 0f..height.toFloat()
+                isPressedInside = false
                 if (inside) {
+                    animatePressTo(0f, durationMs = 280L, overshoot = true)
                     performClick()
+                } else if (pressProgress > 0f) {
+                    animatePressTo(0f, durationMs = 180L, overshoot = false)
                 }
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                isPressedInside = false
                 animatePressTo(0f, durationMs = 180L, overshoot = false)
                 return true
             }
