@@ -44,18 +44,22 @@ object HapticHelper {
             VibrationEffect.createOneShot(50L, amp)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val attrs = VibrationAttributes.Builder()
-                .setUsage(VibrationAttributes.USAGE_HARDWARE_FEEDBACK)
-                .build()
-            vibrator.vibrate(effect, attrs)
-        } else {
-            val audioAttrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(effect, audioAttrs)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val attrs = VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_HARDWARE_FEEDBACK)
+                    .build()
+                vibrator.vibrate(effect, attrs)
+            } else {
+                val audioAttrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(effect, audioAttrs)
+            }
+        } catch (_: RuntimeException) {
+            // Some OEM AppOps managers can deny background vibration even with VIBRATE declared.
         }
     }
 }
