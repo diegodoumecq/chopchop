@@ -31,6 +31,50 @@ class ChopListenerServicePolicyTest {
     }
 
     @Test
+    fun computeWakeLockRenewalDelayRenewsOnlyContinuousScreenOffLocks() {
+        assertEquals(
+            29 * 60 * 1000L,
+            ChopListenerService.computeWakeLockRenewalDelayMs(
+                screenOn = false,
+                torchOn = true,
+                powerMode = PowerMode.SMART_WAKE,
+                autoShutoffMs = 0L,
+                wakeLockTimeoutMs = 30 * 60 * 1000L
+            )
+        )
+        assertEquals(
+            12 * 60 * 60 * 1000L - 60_000L,
+            ChopListenerService.computeWakeLockRenewalDelayMs(
+                screenOn = false,
+                torchOn = false,
+                powerMode = PowerMode.ALWAYS_ON,
+                autoShutoffMs = 300_000L,
+                wakeLockTimeoutMs = 12 * 60 * 60 * 1000L
+            )
+        )
+        assertEquals(
+            0L,
+            ChopListenerService.computeWakeLockRenewalDelayMs(
+                screenOn = false,
+                torchOn = true,
+                powerMode = PowerMode.SMART_WAKE,
+                autoShutoffMs = 300_000L,
+                wakeLockTimeoutMs = 310_000L
+            )
+        )
+        assertEquals(
+            0L,
+            ChopListenerService.computeWakeLockRenewalDelayMs(
+                screenOn = true,
+                torchOn = true,
+                powerMode = PowerMode.ALWAYS_ON,
+                autoShutoffMs = 0L,
+                wakeLockTimeoutMs = 30 * 60 * 1000L
+            )
+        )
+    }
+
+    @Test
     fun pocketGuardBlocksNearAndInitialSettleWindowOnly() {
         // Disabled or missing sensor -> never blocks
         assertFalse(ChopListenerService.isPocketGuardBlocked(false, true, true, true, true, 0L))

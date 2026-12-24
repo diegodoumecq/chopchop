@@ -49,6 +49,7 @@ class ChopListenerService : Service(), SensorEventListener {
         private const val SMART_WAKE_WINDOW_MS = 8_000L
         private const val TORCH_ACTIVE_WAKELOCK_MS = 30 * 60 * 1000L
         private const val ALWAYS_ON_WAKELOCK_MS = 12 * 60 * 60 * 1000L
+        private const val WAKELOCK_RENEW_LEAD_MS = 60 * 1000L
         private const val HAPTIC_SUPPRESS_MS = 350L
         private const val PROXIMITY_NEAR_CM = 5.0f
         private const val PROXIMITY_INITIAL_SETTLE_MS = 250L
@@ -134,6 +135,19 @@ class ChopListenerService : Service(), SensorEventListener {
             else -> 0L
         }
 
+        internal fun computeWakeLockRenewalDelayMs(
+            screenOn: Boolean,
+            torchOn: Boolean,
+            powerMode: PowerMode,
+            autoShutoffMs: Long,
+            wakeLockTimeoutMs: Long
+        ): Long {
+            if (screenOn || wakeLockTimeoutMs <= WAKELOCK_RENEW_LEAD_MS) return 0L
+            val needsContinuousRenewal =
+                powerMode == PowerMode.ALWAYS_ON || (torchOn && autoShutoffMs <= 0L)
+            return if (needsContinuousRenewal) wakeLockTimeoutMs - WAKELOCK_RENEW_LEAD_MS else 0L
+        }
+
         internal fun isPocketGuardBlocked(
             pocketGuardEnabled: Boolean,
             hasProximitySensor: Boolean,
@@ -214,6 +228,12 @@ class ChopListenerService : Service(), SensorEventListener {
     private val smartWakeTimeoutRunnable = Runnable {
         smartWakeActiveUntilMs = 0L
         updateSensorSubscriptions()
+    }
+
+    private val wakeLockRenewRunnable = Runnable {
+        if (isRunning) {
+            updateSensorSubscriptions()
+        }
     }
 
     private val torchStateListener: (Boolean) -> Unit = { enabled ->
@@ -495,15 +515,27 @@ class ChopListenerService : Service(), SensorEventListener {
         }
 
         // Single source of truth for WakeLock ownership
+        val autoShutoffMs = Prefs.getAutoShutoff(this).durationMs
         val wakeLockTimeoutMs = computeWakeLockTimeoutMs(
             screenOn = screenOn,
             torchOn = torchOn,
             powerMode = powerMode,
-            autoShutoffMs = Prefs.getAutoShutoff(this).durationMs,
+            autoShutoffMs = autoShutoffMs,
             smartWakeRemainingMs = smartWakeRemainingMs
         )
+        mainHandler.removeCallbacks(wakeLockRenewRunnable)
         if (wakeLockTimeoutMs > 0L) {
             acquireTimedWakeLock(wakeLockTimeoutMs)
+            val renewDelayMs = computeWakeLockRenewalDelayMs(
+                screenOn = screenOn,
+                torchOn = torchOn,
+                powerMode = powerMode,
+                autoShutoffMs = autoShutoffMs,
+                wakeLockTimeoutMs = wakeLockTimeoutMs
+            )
+            if (renewDelayMs > 0L) {
+                mainHandler.postDelayed(wakeLockRenewRunnable, renewDelayMs)
+            }
         } else {
             releaseWakeLock()
         }
