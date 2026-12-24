@@ -61,12 +61,6 @@ class ChopDetector(
     }
 
     data class Telemetry(
-        val currentAbsXMs2: Float,
-        val recentPeakXMs2: Float,
-        val recentPeakYMs2: Float,
-        val recentPeakZMs2: Float,
-        val recentPeakGyroZRadS: Float,
-        val thresholdXMs2: Float,
         val phase: Phase,
         val lastRejectReason: RejectReason,
         val triggeredNow: Boolean
@@ -99,30 +93,15 @@ class ChopDetector(
     private var cooldownUntilMs = 0L
     private var suppressedUntilMs = 0L
 
-    private var lastCurrentAbsX = 0f
     private var lastReportedPhase = Phase.IDLE
     private var lastTriggeredNow = false
-    private var recentPeakX = 0f
-    private var recentPeakY = 0f
-    private var recentPeakZ = 0f
-    private var recentPeakGz = 0f
-    private var recentPeakWindowStartMs = Long.MIN_VALUE
     private var lastRejectReason = RejectReason.NONE
-    private var lastRejectTimeMs = Long.MIN_VALUE
-    private val displayHoldMs = 2000L
 
     /**
-     * Built lazily on read so the 100 Hz sensor hot path performs zero heap allocations
-     * when no UI telemetry listener is attached.
+     * Built lazily on read so the 100 Hz sensor hot path performs zero heap allocations.
      */
     val lastTelemetry: Telemetry
         get() = Telemetry(
-            currentAbsXMs2 = lastCurrentAbsX,
-            recentPeakXMs2 = recentPeakX,
-            recentPeakYMs2 = recentPeakY,
-            recentPeakZMs2 = recentPeakZ,
-            recentPeakGyroZRadS = recentPeakGz,
-            thresholdXMs2 = thresholdXMs2,
             phase = lastReportedPhase,
             lastRejectReason = lastRejectReason,
             triggeredNow = lastTriggeredNow
@@ -143,14 +122,8 @@ class ChopDetector(
         chop2StartMs = 0L
         cooldownUntilMs = 0L
         suppressedUntilMs = 0L
-        recentPeakX = 0f
-        recentPeakY = 0f
-        recentPeakZ = 0f
-        recentPeakGz = 0f
-        recentPeakWindowStartMs = Long.MIN_VALUE
         lastRejectReason = RejectReason.NONE
-        lastRejectTimeMs = Long.MIN_VALUE
-        recordTelemetryState(0f, false)
+        recordTelemetryState(false)
     }
 
     /**
@@ -168,6 +141,7 @@ class ChopDetector(
      * Feed a gyroscope sample in rad/s and monotonic timestamp in ms.
      */
     fun onGyroSample(gx: Float, gy: Float, gz: Float, timestampMs: Long) {
+        if (!gx.isFinite() || !gy.isFinite() || !gz.isFinite()) return
         val bucketId = gyroBucketId(timestampMs)
         val rem = (bucketId % gyroBucketCount).toInt()
         val idx = if (rem < 0) rem + gyroBucketCount else rem
@@ -191,6 +165,7 @@ class ChopDetector(
      * Feed a raw accelerometer sample (m/s^2, including gravity) and monotonic timestamp in ms.
      */
     fun onAccelerometerSample(x: Float, y: Float, z: Float, timestampMs: Long): Boolean {
+        if (!x.isFinite() || !y.isFinite() || !z.isFinite()) return false
         if (!rawInitialized) {
             gravity[0] = x
             gravity[1] = y
@@ -227,6 +202,14 @@ class ChopDetector(
      * Returns true once when a strict Motorola-style double karate chop is detected.
      */
     fun onLinearSample(lx: Float, ly: Float, lz: Float, timestampMs: Long): Boolean {
+        if (!lx.isFinite() || !ly.isFinite() || !lz.isFinite()) return false
+
+        if (timestampMs < suppressedUntilMs || timestampMs < cooldownUntilMs) {
+            clearGestureState()
+            recordTelemetryState(false, overridePhase = Phase.COOLDOWN)
+            return false
+        }
+
         val ax = abs(lx)
         val ay = abs(ly)
         val az = abs(lz)
@@ -235,29 +218,6 @@ class ChopDetector(
         val maxGx = recentGyroMaxX
         val maxGy = recentGyroMaxY
         val maxGz = recentGyroMaxZ
-
-        // Reset UI display peaks on a fixed cadence so minor axis noise cannot keep stale peaks alive
-        if (recentPeakWindowStartMs == Long.MIN_VALUE || timestampMs - recentPeakWindowStartMs > displayHoldMs) {
-            recentPeakX = ax
-            recentPeakY = ay
-            recentPeakZ = az
-            recentPeakGz = maxGz
-            recentPeakWindowStartMs = timestampMs
-        } else {
-            if (ax > recentPeakX) recentPeakX = ax
-            if (ay > recentPeakY) recentPeakY = ay
-            if (az > recentPeakZ) recentPeakZ = az
-            if (maxGz > recentPeakGz) recentPeakGz = maxGz
-        }
-        if (lastRejectTimeMs != Long.MIN_VALUE && timestampMs - lastRejectTimeMs > displayHoldMs) {
-            lastRejectReason = RejectReason.NONE
-        }
-
-        if (timestampMs < suppressedUntilMs || timestampMs < cooldownUntilMs) {
-            clearGestureState()
-            recordTelemetryState(ax, false, overridePhase = Phase.COOLDOWN)
-            return false
-        }
 
         val threshold = thresholdXMs2
         val brakeThreshold = threshold * brakeRatio
@@ -298,7 +258,7 @@ class ChopDetector(
                         chop2StartMs = timestampMs
                         phase = Phase.CHOP2_WAIT_BRAKE
                     } else {
-                        recordReject(reject, timestampMs)
+                        lastRejectReason = reject
                     }
                 }
             }
@@ -321,12 +281,10 @@ class ChopDetector(
                 }
             }
 
-            Phase.COOLDOWN -> {
-                phase = Phase.IDLE
-            }
+            Phase.COOLDOWN -> Unit
         }
 
-        recordTelemetryState(ax, triggered, overridePhase = if (triggered) Phase.COOLDOWN else phase)
+        recordTelemetryState(triggered, overridePhase = if (triggered) Phase.COOLDOWN else phase)
         return triggered
     }
 
@@ -349,12 +307,12 @@ class ChopDetector(
                 lastRejectReason = RejectReason.NONE
                 phase = Phase.CHOP1_WAIT_BRAKE
             } else {
-                recordReject(reject, timestampMs)
+                lastRejectReason = reject
             }
         } else if (az >= threshold && az > ax * 1.3f) {
-            recordReject(RejectReason.WRONG_AXIS_Z, timestampMs)
+            lastRejectReason = RejectReason.WRONG_AXIS_Z
         } else if (ay >= threshold && ay > ax * 1.3f) {
-            recordReject(RejectReason.WRONG_AXIS_Y, timestampMs)
+            lastRejectReason = RejectReason.WRONG_AXIS_Y
         }
     }
 
@@ -403,11 +361,6 @@ class ChopDetector(
             (timestampMs - gyroBucketMs + 1L) / gyroBucketMs
         }
 
-    private fun recordReject(reason: RejectReason, timestampMs: Long) {
-        lastRejectReason = reason
-        lastRejectTimeMs = timestampMs
-    }
-
     private fun clearGestureState() {
         phase = Phase.IDLE
         chop1Sign = 0f
@@ -417,11 +370,9 @@ class ChopDetector(
     }
 
     private fun recordTelemetryState(
-        currentAbsX: Float,
         triggered: Boolean,
         overridePhase: Phase = phase
     ) {
-        lastCurrentAbsX = currentAbsX
         lastReportedPhase = overridePhase
         lastTriggeredNow = triggered
     }

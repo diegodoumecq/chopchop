@@ -306,16 +306,26 @@ class ChopDetectorTest {
     }
 
     @Test
-    fun displayPeakWindowResetsEvenWhenAnotherAxisHasMinorNoise() {
+    fun nonFiniteSensorSamplesAreIgnoredWithoutPoisoningState() {
         val detector = ChopDetector(thresholdXMs2 = 15.0f, minGyroZRadS = 3.0f)
-        detector.onLinearSample(18f, 1f, 0.5f, 1000L)
-        assertEquals(18f, detector.lastTelemetry.recentPeakXMs2, 0.001f)
+        var t = 1000L
+        repeat(6) {
+            assertFalse(detector.onAccelerometerSample(-9.81f, 0f, 0f, t))
+            t += 20L
+        }
 
-        // Small bump on Y at 2500ms (inside 2000ms window) must not keep old X peak alive past 3000ms
-        detector.onLinearSample(0.5f, 2f, 0.5f, 2500L)
-        assertEquals(18f, detector.lastTelemetry.recentPeakXMs2, 0.001f)
+        // Feed corrupt NaN / Infinity values into gyro, accelerometer, and linear paths
+        detector.onGyroSample(Float.NaN, 0f, Float.POSITIVE_INFINITY, t)
+        assertFalse(detector.onAccelerometerSample(Float.NaN, 0f, 0f, t))
+        assertFalse(detector.onLinearSample(Float.NEGATIVE_INFINITY, 0f, 0f, t))
 
-        detector.onLinearSample(1f, 0.5f, 0.5f, 3100L)
-        assertEquals(1f, detector.lastTelemetry.recentPeakXMs2, 0.001f)
+        // Subsequent valid chop on raw accelerometer must still detect cleanly
+        detector.onGyroSample(0.2f, 0.2f, 5.5f, t + 20L)
+        assertFalse(detector.onAccelerometerSample(-32f, 4f, 1f, t + 20L))
+        assertFalse(detector.onAccelerometerSample(12f, 2f, 1f, t + 110L))
+
+        detector.onGyroSample(0.2f, 0.2f, 5.5f, t + 240L)
+        assertFalse(detector.onAccelerometerSample(-32f, 4f, 1f, t + 240L))
+        assertTrue(detector.onAccelerometerSample(12f, 2f, 1f, t + 330L))
     }
 }
