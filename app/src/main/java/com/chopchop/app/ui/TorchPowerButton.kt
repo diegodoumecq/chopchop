@@ -53,16 +53,14 @@ class TorchPowerButton @JvmOverloads constructor(
     private var bezelRadius = 0f
     private var lensRadius = 0f
 
-    private var lastShaderRadius = -1f
-    private var lastShaderLit = -1f
-
     private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pulseRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.8f * density
     }
     private val dropShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bezelOffPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bezelOnPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bezelBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.1f * density
@@ -168,14 +166,12 @@ class TorchPowerButton @JvmOverloads constructor(
         val iconR = lensRadius * 0.37f
         iconArcRect.set(cx - iconR, cy - iconR, cx + iconR, cy + iconR)
 
-        lastShaderRadius = -1f
+        rebuildShaders()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (bezelRadius <= 0f) return
-
-        ensureShaders()
 
         // 1. Seamless warm ambient bloom behind the lens when ON
         if (litProgress > 0.01f) {
@@ -204,7 +200,11 @@ class TorchPowerButton @JvmOverloads constructor(
         canvas.scale(scale, scale, cx, cy)
 
         // 4. Thick chamfered metallic bezel
-        canvas.drawCircle(cx, cy, bezelRadius, bezelPaint)
+        canvas.drawCircle(cx, cy, bezelRadius, bezelOffPaint)
+        if (litProgress > 0.01f) {
+            bezelOnPaint.alpha = (litProgress * 255f).roundToInt().coerceIn(0, 255)
+            canvas.drawCircle(cx, cy, bezelRadius, bezelOnPaint)
+        }
         bezelBorderPaint.color = blendColor(
             Color.parseColor("#474A5A"),
             Color.parseColor("#88FFE49C"),
@@ -269,11 +269,8 @@ class TorchPowerButton @JvmOverloads constructor(
         canvas.restore()
     }
 
-    private fun ensureShaders() {
-        val quantizedLit = (litProgress * 60f).roundToInt() / 60f
-        if (lastShaderRadius == bezelRadius && lastShaderLit == quantizedLit) return
-        lastShaderRadius = bezelRadius
-        lastShaderLit = quantizedLit
+    private fun rebuildShaders() {
+        if (bezelRadius <= 0f || lensRadius <= 0f) return
 
         haloPaint.shader = RadialGradient(
             cx,
@@ -297,15 +294,30 @@ class TorchPowerButton @JvmOverloads constructor(
             Shader.TileMode.CLAMP
         )
 
-        val bezStart = blendColor(Color.parseColor("#3E4150"), Color.parseColor("#62563D"), quantizedLit)
-        val bezMid = blendColor(Color.parseColor("#1B1C24"), Color.parseColor("#23201B"), quantizedLit)
-        val bezEnd = blendColor(Color.parseColor("#2C2E3B"), Color.parseColor("#473E2D"), quantizedLit)
-        bezelPaint.shader = LinearGradient(
+        bezelOffPaint.shader = LinearGradient(
             cx - bezelRadius * 0.7f,
             cy - bezelRadius * 0.7f,
             cx + bezelRadius * 0.7f,
             cy + bezelRadius * 0.7f,
-            intArrayOf(bezStart, bezMid, bezEnd),
+            intArrayOf(
+                Color.parseColor("#3E4150"),
+                Color.parseColor("#1B1C24"),
+                Color.parseColor("#2C2E3B")
+            ),
+            floatArrayOf(0f, 0.48f, 1f),
+            Shader.TileMode.CLAMP
+        )
+
+        bezelOnPaint.shader = LinearGradient(
+            cx - bezelRadius * 0.7f,
+            cy - bezelRadius * 0.7f,
+            cx + bezelRadius * 0.7f,
+            cy + bezelRadius * 0.7f,
+            intArrayOf(
+                Color.parseColor("#62563D"),
+                Color.parseColor("#23201B"),
+                Color.parseColor("#473E2D")
+            ),
             floatArrayOf(0f, 0.48f, 1f),
             Shader.TileMode.CLAMP
         )

@@ -69,10 +69,13 @@ class TorchBeamSliderView @JvmOverloads constructor(
 
     var listener: Listener? = null
 
-    var isTorchOn: Boolean = false
+    private var torchOnState: Boolean = false
+
+    var isTorchOn: Boolean
+        get() = torchOnState
         set(value) {
-            if (field != value) {
-                field = value
+            if (torchOnState != value) {
+                torchOnState = value
                 animateBeamState(value)
                 updateAccessibility()
             }
@@ -80,9 +83,8 @@ class TorchBeamSliderView @JvmOverloads constructor(
 
     fun setTorchOnImmediate(on: Boolean) {
         beamAnimator?.cancel()
-        val changed = isTorchOn != on
-        isTorchOn = on
-        beamAnimator?.cancel()
+        val changed = torchOnState != on
+        torchOnState = on
         beamAnimProgress = if (on) 1f else 0f
         if (changed) updateAccessibility()
         invalidate()
@@ -145,6 +147,8 @@ class TorchBeamSliderView @JvmOverloads constructor(
     private var iconSize = 0f
     private var slideStartX = 0f
     private var slideEndX = 0f
+    private var dashedCacheIconSize = -1f
+    private var dashedCachePercent = -1
 
     private var isSliding = false
     private var beamAnimProgress = 0f
@@ -230,6 +234,17 @@ class TorchBeamSliderView @JvmOverloads constructor(
         axeOutlinePath.cubicTo(81f * unit, 38f * unit, 81f * unit, 53f * unit, 76f * unit, 65f * unit)
         axeOutlinePath.cubicTo(67.5f * unit, 57f * unit, 56f * unit, 49.5f * unit, 44f * unit, 45.6f * unit)
         axeOutlinePath.close()
+        dashedCacheIconSize = -1f
+    }
+
+    private fun ensureDashedBeamPath(unit: Float, presetRadius: Float) {
+        if (dashedCacheIconSize == iconSize && dashedCachePercent == brightnessPercent) return
+        dashedCacheIconSize = iconSize
+        dashedCachePercent = brightnessPercent
+        dashedClipPath.reset()
+        dashedClipPath.addCircle(LED_PIVOT_X * unit, LED_PIVOT_Y * unit, presetRadius, Path.Direction.CW)
+        dashedResultPath.reset()
+        dashedResultPath.op(axeOutlinePath, dashedClipPath, Path.Op.INTERSECT)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -273,9 +288,7 @@ class TorchBeamSliderView @JvmOverloads constructor(
         // Dashed outline of current preset brightness when OFF (fades out cleanly as beam blooms ON)
         if (supportsBrightness && anim < 0.99f) {
             val offFactor = 1f - anim
-            dashedClipPath.reset()
-            dashedClipPath.addCircle(LED_PIVOT_X * unit, LED_PIVOT_Y * unit, presetRadius, Path.Direction.CW)
-            dashedResultPath.op(axeOutlinePath, dashedClipPath, Path.Op.INTERSECT)
+            ensureDashedBeamPath(unit, presetRadius)
             dashedFillPaint.alpha = (22 * offFactor).roundToInt()
             dashedStrokePaint.alpha = (150 * offFactor).roundToInt()
             canvas.drawPath(dashedResultPath, dashedFillPaint)
