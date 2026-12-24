@@ -51,7 +51,7 @@
     <string name="opt_boot">Iniciar al encender</string>
     <string name="opt_boot_desc">Reanuda el detector automáticamente tras reiniciar</string>
     <string name="battery_exempt_ok">Uso de batería: Sin restricciones (OK)</string>
-    <string name="battery_exempt_hint">Uso de batería: Optimizado (tocá para poner Sin restricciones en GrapheneOS)</string>
+    <string name="battery_exempt_hint">Uso de batería: Optimizado (tocá para poner Sin restricciones)</string>
 
     <string name="footer_offline_format">ChopChop v%1$s • 100%% offline • Sin permisos de red</string>
 

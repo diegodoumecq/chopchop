@@ -1,10 +1,20 @@
-# Contributing to ChopChop
+# Contributing
 
-Contributions that improve chop accuracy, reduce battery consumption, or fix device-specific quirks on GrapheneOS / Pixel hardware are welcome.
+Fixes for chop detection accuracy, battery life, accessibility, and device quirks are welcome.
 
-## Guidelines
+## Ground rules
 
-1. **Stay 100% offline and lightweight:** Never add network permissions, analytics, auto-updaters, or heavy UI frameworks.
-2. **Preserve minimal permissions:** Do not add permissions (such as `CAMERA`) unless strictly required and justified.
-3. **Include unit tests:** Changes to `ChopDetector` must include JVM unit tests under `app/src/test/`.
-4. **Verify build & lint:** Run `./gradlew testDebugUnitTest lintDebug assembleRelease` before opening a PR.
+- **Stay offline:** never add `INTERNET`, `ACCESS_NETWORK_STATE`, analytics, or auto-updaters.
+- **Keep permissions minimal:** don't add `CAMERA`, `POST_NOTIFICATIONS`, or other permissions without a strong reason discussed in an issue first.
+- **Keep it small:** no Compose, Material Components, or heavy dependencies. Keep the release APK around ~100 KB and avoid allocations inside `View.onDraw()`.
+- **Update both locales:** user-facing strings live in `app/src/main/res/values/strings.xml` and `app/src/main/res/values-es/strings.xml`.
+
+## Testing
+
+Requires JDK 17 and Android SDK 35:
+
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+```
+
+If you touch `ChopDetector`, add unit tests in `app/src/test/java/com/chopchop/app/sensor/ChopDetectorTest.kt` covering both real chops and false-positive rejection (single flicks, shakes, walking, wrist twists).

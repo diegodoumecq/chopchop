@@ -1,12 +1,12 @@
 ---
 name: Feature request
-about: Suggest an improvement while keeping ChopChop ultra-lightweight
+about: Suggest an improvement
 title: "[Feature] "
 labels: enhancement
 ---
 
-**Problem or Use Case**
-Describe what you would like ChopChop to do.
+**What do you want to add or change?**
+Describe the problem or use case.
 
-**Lightweight Consideration**
-How does this keep background CPU/battery and APK size minimal?
+**Constraints**
+Does this need any new permissions or dependencies?

@@ -51,7 +51,7 @@
     <string name="opt_boot">Start on boot</string>
     <string name="opt_boot_desc">Resume listener automatically after phone restarts</string>
     <string name="battery_exempt_ok">Battery usage: Unrestricted (OK for background)</string>
-    <string name="battery_exempt_hint">Battery usage: Optimized (tap to set Unrestricted in GrapheneOS)</string>
+    <string name="battery_exempt_hint">Battery usage: Optimized (tap to set Unrestricted)</string>
 
     <string name="footer_offline_format">ChopChop v%1$s • 100%% offline • Zero network permissions</string>
 

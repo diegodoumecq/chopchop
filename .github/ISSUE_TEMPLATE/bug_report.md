@@ -1,19 +1,21 @@
 ---
 name: Bug report
-about: Report a gesture, flashlight, or battery issue
+about: Report a bug with gesture detection, flashlight, UI, or battery
 title: "[Bug] "
 labels: bug
 ---
 
-**Device & Android Version**
-- Phone model:
-- Android version:
-- App version (e.g. v1.0.0):
+**Device**
+- Model:
+- ROM & Android version:
+- ChopChop version:
 
-**Settings Used**
-- Sensitivity: (0%–100%)
+**Settings**
+- Sensitivity:
 - Power mode: (Smart / Screen / Always)
+- Auto-shutoff:
 - Pocket guard: (On / Off)
+- Android battery usage: (Unrestricted / Optimized)
 
 **What happened?**
-Describe the issue and steps to reproduce it.
+Steps to reproduce and what went wrong.
