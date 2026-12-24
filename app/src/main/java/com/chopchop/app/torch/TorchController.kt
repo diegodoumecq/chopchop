@@ -50,12 +50,25 @@ class TorchController private constructor(context: Context) {
     private val cameraManager = appContext.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val cameraId: String? = findTorchCameraId()
     private val listeners = CopyOnWriteArraySet<(Boolean) -> Unit>()
 
-    val maxStrengthLevel: Int = queryMaxStrengthLevel()
-    val supportsBrightness: Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && maxStrengthLevel > 1
+    @Volatile
+    private var cachedCameraId: String? = null
+
+    @Volatile
+    private var cameraLookupCompleted: Boolean = false
+
+    @Volatile
+    private var cachedMaxStrengthLevel: Int = 1
+
+    val maxStrengthLevel: Int
+        get() {
+            resolveCameraId()
+            return cachedMaxStrengthLevel
+        }
+
+    val supportsBrightness: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && maxStrengthLevel > 1
 
     @Volatile
     var isTorchOn: Boolean = false
@@ -78,7 +91,7 @@ class TorchController private constructor(context: Context) {
 
     private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(camId: String, enabled: Boolean) {
-            if (camId != cameraId) return
+            if (camId != cachedCameraId) return
             if (enabled) {
                 pendingTorchOnUntilMs = 0L
             } else if (shouldIgnoreStaleOffCallback(SystemClock.elapsedRealtime(), pendingTorchOnUntilMs)) {
@@ -103,7 +116,7 @@ class TorchController private constructor(context: Context) {
         }
 
         override fun onTorchModeUnavailable(camId: String) {
-            if (camId != cameraId) return
+            if (camId != cachedCameraId) return
             pendingTorchOnUntilMs = 0L
             val changed = !hasSyncedState || isTorchOn
             isTorchOn = false
@@ -117,7 +130,7 @@ class TorchController private constructor(context: Context) {
         }
     }
 
-    fun hasTorch(): Boolean = cameraId != null
+    fun hasTorch(): Boolean = resolveCameraId() != null
 
     @MainThread
     fun addListener(listener: (Boolean) -> Unit) {
@@ -139,7 +152,7 @@ class TorchController private constructor(context: Context) {
         enabled: Boolean,
         brightnessPercent: Int = Prefs.getBrightnessPercent(appContext)
     ): Boolean {
-        val id = cameraId ?: return false
+        val id = resolveCameraId() ?: return false
         val previousOn = isTorchOn
         val wasSynced = hasSyncedState
 
@@ -267,7 +280,7 @@ class TorchController private constructor(context: Context) {
 
     @Synchronized
     private fun updateCallbackRegistration() {
-        val shouldRegister = cameraId != null && (listeners.isNotEmpty() || isTorchOn)
+        val shouldRegister = resolveCameraId() != null && (listeners.isNotEmpty() || isTorchOn)
         if (shouldRegister && !registered) {
             cameraManager.registerTorchCallback(torchCallback, mainHandler)
             registered = true
@@ -280,18 +293,39 @@ class TorchController private constructor(context: Context) {
         }
     }
 
-    private fun queryMaxStrengthLevel(): Int {
+    private fun resolveCameraId(): String? {
+        if (cameraLookupCompleted) return cachedCameraId
+        synchronized(this) {
+            if (cameraLookupCompleted) return cachedCameraId
+            val lookup = queryTorchCameraId() ?: return null
+            cachedCameraId = lookup.id
+            cachedMaxStrengthLevel = if (lookup.id != null) {
+                queryMaxStrengthLevel(lookup.id)
+            } else {
+                1
+            }
+            cameraLookupCompleted = true
+            return cachedCameraId
+        }
+    }
+
+    private fun queryMaxStrengthLevel(id: String): Int {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return 1
-        val id = cameraId ?: return 1
         return try {
             val chars = cameraManager.getCameraCharacteristics(id)
-            chars.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+            (chars.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1).coerceAtLeast(1)
         } catch (_: Exception) {
             1
         }
     }
 
-    private fun findTorchCameraId(): String? {
+    private data class CameraLookupResult(val id: String?)
+
+    /**
+     * Returns null only when CameraManager throws a transient exception so callers can retry later;
+     * returns CameraLookupResult(null) when the device genuinely has no camera flash.
+     */
+    private fun queryTorchCameraId(): CameraLookupResult? {
         return try {
             var fallbackId: String? = null
             for (id in cameraManager.cameraIdList) {
@@ -300,13 +334,13 @@ class TorchController private constructor(context: Context) {
                 if (!hasFlash) continue
                 val facing = chars.get(CameraCharacteristics.LENS_FACING)
                 if (facing == CameraCharacteristics.LENS_FACING_BACK) {
-                    return id
+                    return CameraLookupResult(id)
                 }
                 if (fallbackId == null) {
                     fallbackId = id
                 }
             }
-            fallbackId
+            CameraLookupResult(fallbackId)
         } catch (_: Exception) {
             null
         }
