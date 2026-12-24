@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Build
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -125,12 +126,22 @@ class PillSliderView @JvmOverloads constructor(
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         info.className = SeekBar::class.java.name
-        info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(
-            AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,
-            minValue.toFloat(),
-            maxValue.toFloat(),
-            progress.toFloat()
-        )
+        info.rangeInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            AccessibilityNodeInfo.RangeInfo(
+                AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,
+                minValue.toFloat(),
+                maxValue.toFloat(),
+                progress.toFloat()
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            AccessibilityNodeInfo.RangeInfo.obtain(
+                AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,
+                minValue.toFloat(),
+                maxValue.toFloat(),
+                progress.toFloat()
+            )
+        }
         if (isEnabled) {
             if (progress < maxValue) {
                 info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)

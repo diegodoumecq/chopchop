@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Bundle
 import android.util.AttributeSet
 import android.util.TypedValue
@@ -377,12 +378,22 @@ class TorchBeamSliderView @JvmOverloads constructor(
         super.onInitializeAccessibilityNodeInfo(info)
         if (hasTorchHardware && supportsBrightness) {
             info.className = SeekBar::class.java.name
-            info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(
-                AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT,
-                MIN_PERCENT.toFloat(),
-                MAX_PERCENT.toFloat(),
-                brightnessPercent.toFloat()
-            )
+            info.rangeInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                AccessibilityNodeInfo.RangeInfo(
+                    AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT,
+                    MIN_PERCENT.toFloat(),
+                    MAX_PERCENT.toFloat(),
+                    brightnessPercent.toFloat()
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                AccessibilityNodeInfo.RangeInfo.obtain(
+                    AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT,
+                    MIN_PERCENT.toFloat(),
+                    MAX_PERCENT.toFloat(),
+                    brightnessPercent.toFloat()
+                )
+            }
             if (isEnabled) {
                 if (brightnessPercent < MAX_PERCENT) {
                     info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
