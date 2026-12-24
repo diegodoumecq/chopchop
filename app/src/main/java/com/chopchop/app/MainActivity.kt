@@ -71,13 +71,23 @@ class MainActivity : Activity() {
     private var isRenderingControls = false
     private var hasRenderedInitialControl = false
     private var lastAppliedStrengthLevel = -1
+    private var pendingServiceState: Boolean? = null
 
     private val torchStateListener: (Boolean) -> Unit = {
         runOnUiThread { if (!isDestroyed) renderControlState() }
     }
 
     private val serviceStateListener: () -> Unit = {
-        runOnUiThread { if (!isDestroyed) renderControlState() }
+        runOnUiThread {
+            if (!isDestroyed) {
+                val failedAsyncStart = pendingServiceState == true && !ChopListenerService.isRunning
+                pendingServiceState = null
+                if (failedAsyncStart) {
+                    Toast.makeText(this, R.string.service_start_failed, Toast.LENGTH_SHORT).show()
+                }
+                renderControlState()
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,7 +104,7 @@ class MainActivity : Activity() {
         if (Prefs.consumeFirstLaunch(this) ||
             (Prefs.isServiceEnabled(this) && !ChopListenerService.isRunning)
         ) {
-            startListenerOrNotify()
+            startListenerOrNotify(renderImmediately = false)
         }
     }
 
@@ -110,7 +120,13 @@ class MainActivity : Activity() {
         renderAll()
     }
 
+    override fun onResume() {
+        super.onResume()
+        renderBatteryStatus()
+    }
+
     override fun onStop() {
+        pendingServiceState = null
         ChopListenerService.removeStateListener(serviceStateListener)
         torchController.removeListener(torchStateListener)
         super.onStop()
@@ -220,10 +236,10 @@ class MainActivity : Activity() {
         switchChopListener.setOnCheckedChangeListener { _, checked ->
             if (isRenderingControls) return@setOnCheckedChangeListener
             if (checked) {
-                startListenerOrNotify()
+                startListenerOrNotify(renderImmediately = true)
             } else {
+                pendingServiceState = false
                 ChopListenerService.stop(this)
-                renderControlState()
             }
         }
 
@@ -303,15 +319,20 @@ class MainActivity : Activity() {
             HapticHelper.vibrateToggle(this, torchController.isTorchOn)
         } else {
             Toast.makeText(this, R.string.torch_toggle_failed, Toast.LENGTH_SHORT).show()
+            renderControlState()
         }
-        renderControlState()
     }
 
-    private fun startListenerOrNotify() {
-        if (!ChopListenerService.start(this)) {
+    private fun startListenerOrNotify(renderImmediately: Boolean) {
+        if (ChopListenerService.start(this)) {
+            pendingServiceState = true
+        } else {
+            pendingServiceState = null
             Toast.makeText(this, R.string.service_start_failed, Toast.LENGTH_SHORT).show()
         }
-        renderControlState()
+        if (renderImmediately) {
+            renderControlState()
+        }
     }
 
     private fun stepAutoShutoff(delta: Int) {
@@ -374,7 +395,7 @@ class MainActivity : Activity() {
 
         isRenderingControls = true
         try {
-            switchChopListener.isChecked = ChopListenerService.isRunning
+            switchChopListener.isChecked = pendingServiceState ?: ChopListenerService.isRunning
         } finally {
             isRenderingControls = false
         }
@@ -436,6 +457,10 @@ class MainActivity : Activity() {
             isRenderingControls = false
         }
 
+        renderBatteryStatus()
+    }
+
+    private fun renderBatteryStatus() {
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         val exempt = pm.isIgnoringBatteryOptimizations(packageName)
         btnBatteryBanner.visibility = if (exempt) View.GONE else View.VISIBLE
