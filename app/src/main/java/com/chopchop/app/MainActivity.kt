@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
@@ -233,6 +234,7 @@ class MainActivity : Activity() {
             }
         }
 
+        configureToggleRowAccessibility(pillChopToggle, switchChopListener)
         pillChopToggle.setOnClickListener { switchChopListener.toggle() }
         switchChopListener.setOnCheckedChangeListener { _, checked ->
             if (isRenderingControls) return@setOnCheckedChangeListener
@@ -270,6 +272,9 @@ class MainActivity : Activity() {
         btnPowerScreen.setOnClickListener { selectPowerMode(PowerMode.SCREEN_ON_ONLY) }
         btnPowerAlways.setOnClickListener { selectPowerMode(PowerMode.ALWAYS_ON) }
 
+        configureToggleRowAccessibility(rowPocketGuard, switchPocketGuard)
+        configureToggleRowAccessibility(rowHaptic, switchHaptic)
+        configureToggleRowAccessibility(rowBoot, switchBoot)
         rowPocketGuard.setOnClickListener { switchPocketGuard.toggle() }
         rowHaptic.setOnClickListener { switchHaptic.toggle() }
         rowBoot.setOnClickListener { switchBoot.toggle() }
@@ -475,6 +480,17 @@ class MainActivity : Activity() {
 
     private fun renderFooter() {
         txtFooterInfo.text = getString(R.string.footer_offline_format, BuildConfig.VERSION_NAME)
+    }
+
+    private fun configureToggleRowAccessibility(row: View, switch: Switch) {
+        row.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Switch::class.java.name
+                info.isCheckable = true
+                info.isChecked = switch.isChecked
+            }
+        }
     }
 
     private fun styleSegmentedButton(button: Button, selected: Boolean) {

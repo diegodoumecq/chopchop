@@ -10,11 +10,15 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.os.Bundle
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.DecelerateInterpolator
+import android.widget.SeekBar
 import androidx.core.content.ContextCompat
 import com.chopchop.app.R
 import kotlin.math.roundToInt
@@ -104,6 +108,7 @@ class TorchBeamSliderView @JvmOverloads constructor(
         set(value) {
             if (field != value) {
                 field = value
+                isClickable = hasTorchHardware && value
                 updateAccessibility()
                 invalidate()
             }
@@ -114,6 +119,7 @@ class TorchBeamSliderView @JvmOverloads constructor(
             if (field != value) {
                 field = value
                 isEnabled = value
+                isClickable = value && supportsBrightness
                 alpha = if (value) 1.0f else 0.45f
                 updateAccessibility()
                 invalidate()
@@ -366,6 +372,54 @@ class TorchBeamSliderView @JvmOverloads constructor(
     }
 
     override fun performClick(): Boolean = super.performClick()
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (hasTorchHardware && supportsBrightness) {
+            info.className = SeekBar::class.java.name
+            info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(
+                AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT,
+                MIN_PERCENT.toFloat(),
+                MAX_PERCENT.toFloat(),
+                brightnessPercent.toFloat()
+            )
+            if (isEnabled) {
+                if (brightnessPercent < MAX_PERCENT) {
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+                }
+                if (brightnessPercent > MIN_PERCENT) {
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+                }
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS)
+            }
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (super.performAccessibilityAction(action, arguments)) return true
+        if (!isEnabled || !hasTorchHardware || !supportsBrightness) return false
+        val target = when (action) {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ->
+                (brightnessPercent + 10).coerceIn(MIN_PERCENT, MAX_PERCENT)
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD ->
+                (brightnessPercent - 10).coerceIn(MIN_PERCENT, MAX_PERCENT)
+            AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id -> {
+                val raw = arguments?.getFloat(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,
+                    brightnessPercent.toFloat()
+                ) ?: return false
+                raw.roundToInt().coerceIn(MIN_PERCENT, MAX_PERCENT)
+            }
+            else -> return false
+        }
+        if (target != brightnessPercent) {
+            brightnessPercent = target
+            listener?.onBrightnessChanged(target)
+            listener?.onBrightnessFinished(target)
+            sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED)
+        }
+        return true
+    }
 
     private fun updateBrightnessFromX(x: Float) {
         val nextPercent = xToPercent(x, slideStartX, slideEndX)

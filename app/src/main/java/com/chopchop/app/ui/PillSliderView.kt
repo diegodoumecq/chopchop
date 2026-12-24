@@ -5,9 +5,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Bundle
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.SeekBar
 import kotlin.math.roundToInt
 
 /**
@@ -59,20 +63,30 @@ class PillSliderView @JvmOverloads constructor(
         color = Color.parseColor("#E4E4DE")
     }
 
+    init {
+        isClickable = true
+        isFocusable = true
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
+        val left = paddingLeft.toFloat()
+        val top = paddingTop.toFloat()
+        val right = (width - paddingRight).toFloat()
+        val bottom = (height - paddingBottom).toFloat()
+        val w = right - left
+        val h = bottom - top
         if (w <= 0f || h <= 0f) return
 
         val radius = 10f * density
-        trackRect.set(0f, 0f, w, h)
+        trackRect.set(left, top, right, bottom)
         canvas.drawRoundRect(trackRect, radius, radius, trackPaint)
 
         val fraction = (progress - minValue).toFloat() / (maxValue - minValue).toFloat()
         val minCapsule = (h * 0.9f).coerceAtMost(w)
         val fillW = (minCapsule + fraction * (w - minCapsule)).coerceIn(minCapsule, w)
-        fillRect.set(0f, 0f, fillW, h)
+        fillRect.set(left, top, left + fillW, bottom)
         canvas.drawRoundRect(fillRect, radius, radius, fillPaint)
     }
 
@@ -108,10 +122,56 @@ class PillSliderView @JvmOverloads constructor(
 
     override fun performClick(): Boolean = super.performClick()
 
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = SeekBar::class.java.name
+        info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(
+            AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,
+            minValue.toFloat(),
+            maxValue.toFloat(),
+            progress.toFloat()
+        )
+        if (isEnabled) {
+            if (progress < maxValue) {
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+            }
+            if (progress > minValue) {
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+            }
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS)
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (super.performAccessibilityAction(action, arguments)) return true
+        if (!isEnabled) return false
+        val step = ((maxValue - minValue) / 20).coerceAtLeast(1)
+        val target = when (action) {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> (progress + step).coerceIn(minValue, maxValue)
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> (progress - step).coerceIn(minValue, maxValue)
+            AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id -> {
+                val raw = arguments?.getFloat(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,
+                    progress.toFloat()
+                ) ?: return false
+                raw.roundToInt().coerceIn(minValue, maxValue)
+            }
+            else -> return false
+        }
+        if (target != progress) {
+            progress = target
+            listener?.onChanged(target, true)
+            listener?.onDragFinished(target)
+            sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED)
+        }
+        return true
+    }
+
     private fun updateFromX(x: Float) {
-        val w = width.toFloat()
+        val left = paddingLeft.toFloat()
+        val w = (width - paddingLeft - paddingRight).toFloat()
         if (w <= 0f) return
-        val t = (x / w).coerceIn(0f, 1f)
+        val t = ((x - left) / w).coerceIn(0f, 1f)
         val next = (minValue + t * (maxValue - minValue)).roundToInt().coerceIn(minValue, maxValue)
         if (next != progress) {
             progress = next
