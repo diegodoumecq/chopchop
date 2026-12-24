@@ -11,8 +11,8 @@ labels: bug
 - App version (e.g. v1.0.0):
 
 **Settings Used**
-- Sensitivity: (Low / Medium / High)
-- Power mode: (Smart Wake / Screen On / Always On)
+- Sensitivity: (0%–100%)
+- Power mode: (Smart / Screen / Always)
 - Pocket guard: (On / Off)
 
 **What happened?**

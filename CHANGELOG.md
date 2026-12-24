@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Hachazo will be documented in this file.
+All notable changes to ChopChop will be documented in this file.
 
 ## [1.0.0] - 2026-12-22
 

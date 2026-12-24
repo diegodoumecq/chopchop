@@ -1,4 +1,4 @@
-# Contributing to Hachazo
+# Contributing to ChopChop
 
 Contributions that improve chop accuracy, reduce battery consumption, or fix device-specific quirks on GrapheneOS / Pixel hardware are welcome.
 

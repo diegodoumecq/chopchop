@@ -17,11 +17,11 @@ val allowDebugReleaseSigning = providers.gradleProperty("allowDebugReleaseSignin
     .get()
 
 android {
-    namespace = "com.hachazo.app"
+    namespace = "com.chopchop.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.hachazo.app"
+        applicationId = "com.chopchop.app"
         minSdk = 26
         targetSdk = 35
         versionCode = versionCodeProp

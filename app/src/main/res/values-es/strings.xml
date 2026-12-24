@@ -1,66 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Hachazo</string>
-    <string name="app_subtitle">Linterna por doble chop para GrapheneOS</string>
-    <string name="tile_label">Hachazo</string>
+    <string name="app_name">ChopChop</string>
+    <string name="tile_label">ChopChop</string>
 
-    <string name="status_service_running">Detector activo</string>
-    <string name="status_service_stopped">Detector en pausa</string>
-    <string name="status_torch_on">Linterna ENCENDIDA</string>
-    <string name="status_torch_off">Linterna APAGADA</string>
+    <string name="tab_control">Control</string>
+    <string name="tab_settings">Ajustes</string>
+
+    <string name="torch_state_on">ON</string>
+    <string name="torch_state_off">OFF</string>
+    <string name="a11y_beam_off">Linterna apagada</string>
+    <string name="a11y_beam_off_percent">Brillo preajustado al %1$d%%, linterna apagada. Deslizá para ajustar.</string>
+    <string name="a11y_beam_on">Linterna encendida</string>
+    <string name="a11y_beam_on_percent">Linterna encendida al %1$d%%. Deslizá para ajustar brillo.</string>
+    <string name="a11y_power_turn_on">Encender linterna</string>
+    <string name="a11y_power_turn_off">Apagar linterna</string>
+
+    <string name="quick_chop">ChopChop</string>
+    <string name="quick_shutoff">Apagado</string>
+
     <string name="status_no_torch">No se detectó flash en este dispositivo</string>
     <string name="torch_toggle_failed">No se pudo cambiar la linterna (la cámara puede estar en uso)</string>
     <string name="service_start_failed">No se pudo iniciar el detector en segundo plano (revisá las restricciones de batería)</string>
     <string name="settings_open_failed">No se pudo abrir la configuración del sistema</string>
 
-    <string name="sensor_info_paused">Sensores en reposo</string>
-    <string name="sensor_info_linear_gyro">Sensores: Acel. lineal IMU + Giroscopio (100 Hz)</string>
-    <string name="sensor_info_linear">Sensor: Aceleración lineal IMU (100 Hz)</string>
-    <string name="sensor_info_raw_gyro">Sensores: Acelerómetro + filtro de gravedad + Giroscopio (100 Hz)</string>
-    <string name="sensor_info_raw">Sensor: Acelerómetro + filtro de gravedad (100 Hz)</string>
-
-    <string name="btn_start_listener">Activar detector</string>
-    <string name="btn_stop_listener">Pausar detector</string>
-    <string name="btn_turn_on_torch">Encender</string>
-    <string name="btn_turn_off_torch">Apagar</string>
-
-    <string name="section_brightness">Brillo del LED</string>
-    <string name="brightness_value_format">%1$d%% (nivel %2$d/%3$d)</string>
-    <string name="brightness_hint">Se aplica al gesto chop y al mosaico rápido. Cambia en vivo si está encendida.</string>
-
-    <string name="section_sensitivity">Sensibilidad y prueba en vivo</string>
-    <string name="sensitivity_low">Baja</string>
-    <string name="sensitivity_medium">Media</string>
-    <string name="sensitivity_high">Alta</string>
-    <string name="sensitivity_hint">Agarrá el teléfono de canto (pantalla de costado) y hacé 2 golpes secos de karate hacia abajo. Sacudidas en otros ejes se rechazan.</string>
-    <string name="chop_meter_idle">Umbral X: %1$s m/s² — probá un chop de canto</string>
-    <string name="chop_meter_ready">Listo (X ≥ %1$s m/s²)</string>
-    <string name="chop_meter_chop1_brake">1er chop bajando…</string>
-    <string name="chop_meter_wait_chop2">1er chop OK — ¡repetí!</string>
-    <string name="chop_meter_chop2_brake">2do chop bajando…</string>
-    <string name="chop_meter_triggered">¡Doble chop detectado!</string>
-    <string name="chop_reject_z">Ignorado: sacudida en Z (pantalla, no es chop)</string>
-    <string name="chop_reject_y">Ignorado: sacudida vertical en Y (no es chop)</string>
-    <string name="chop_reject_low_gyro">Ignorado: sacudida recta sin giro de muñeca (gZ bajo)</string>
-    <string name="chop_reject_twist">Ignorado: giro de muñeca (twist, no es chop)</string>
-    <string name="chop_reject_pitch">Ignorado: cabeceo de pantalla (no es chop)</string>
-    <string name="chop_meter_detail">%1$s\nPicos — X:%2$s  Y:%3$s  Z:%4$s m/s²  |  gZ:%5$s rad/s</string>
-
-    <string name="section_power">Modo de batería en segundo plano</string>
-    <string name="power_smart">Inteligente</string>
-    <string name="power_screen_on">Con pantalla</string>
-    <string name="power_always">Siempre activo</string>
-    <string name="power_desc_smart" formatted="false">Recomendado: consume ~0% en reposo con pantalla apagada y despierta 8 s por hardware (Significant Motion) al levantar el teléfono.</string>
-    <string name="power_desc_smart_unavailable">Este dispositivo no tiene sensor Significant Motion, por lo que Inteligente solo escucha con pantalla o linterna encendida. Usá Siempre activo para chop con pantalla apagada.</string>
-    <string name="power_desc_screen_on">Solo escucha con pantalla o linterna encendida. Consumo mínimo.</string>
-    <string name="power_desc_always">Mantiene el sensor a 100 Hz incluso con pantalla apagada. Respuesta instantánea, mayor consumo.</string>
+    <string name="section_sensitivity">Sensibilidad</string>
+    <string name="percent_format">%1$d%%</string>
 
     <string name="section_auto_shutoff">Apagado automático</string>
     <string name="shutoff_off">No</string>
-    <string name="shutoff_2m">2 min</string>
-    <string name="shutoff_5m">5 min</string>
-    <string name="shutoff_10m">10 min</string>
-    <string name="auto_shutoff_hint">Apaga la linterna automáticamente para cuidar batería y LED.</string>
+    <string name="shutoff_minutes_format">%1$d min</string>
+    <string name="symbol_minus">−</string>
+    <string name="symbol_plus">+</string>
+    <string name="a11y_shutoff_decrease">Reducir tiempo de apagado automático</string>
+    <string name="a11y_shutoff_increase">Aumentar tiempo de apagado automático</string>
+
+    <string name="section_power">Modo de energía</string>
+    <string name="power_smart">Inteligente</string>
+    <string name="power_screen_on">Pantalla</string>
+    <string name="power_always">Siempre</string>
+    <string name="power_desc_smart">Ahorra batería: con pantalla apagada se activa solo al mover o levantar el teléfono.</string>
+    <string name="power_desc_smart_unavailable">Tu teléfono no soporta activación al moverlo; solo funcionará con la pantalla encendida.</string>
+    <string name="power_desc_screen_on">Solo funciona con la pantalla o la linterna encendida. Consumo mínimo.</string>
+    <string name="power_desc_always">Funciona al instante incluso con la pantalla apagada. Gasta más batería.</string>
 
     <string name="section_options">Comportamiento</string>
     <string name="opt_pocket_guard">Protección de bolsillo</string>
@@ -71,19 +52,12 @@
     <string name="opt_boot_desc">Reanuda el detector automáticamente tras reiniciar</string>
     <string name="battery_exempt_ok">Uso de batería: Sin restricciones (OK)</string>
     <string name="battery_exempt_hint">Uso de batería: Optimizado (tocá para poner Sin restricciones en GrapheneOS)</string>
-    <string name="listener_notif_hide_hint">Ocultar notificación fija del detector (tocá para desactivar el canal en Android)</string>
 
-    <string name="footer_offline_format">Hachazo v%1$s • 100%% offline • Sin permisos de red</string>
+    <string name="footer_offline_format">ChopChop v%1$s • 100%% offline • Sin permisos de red</string>
 
     <string name="notif_listener_channel_name">Detector de chop en segundo plano</string>
-    <string name="notif_listener_channel_desc">Notificación mínima requerida por Android; podés apagarla acá sin detener el detector</string>
-    <string name="notif_listener_title">Hachazo activo</string>
+    <string name="notif_listener_channel_desc">Canal mínimo requerido por Android para el servicio en segundo plano</string>
+    <string name="notif_listener_title">ChopChop activo</string>
     <string name="notif_listener_text">Doble chop para encender/apagar la linterna</string>
     <string name="notif_listener_action_stop">Pausar</string>
-
-    <string name="notif_torch_channel_name">Linterna encendida</string>
-    <string name="notif_torch_channel_desc">Se muestra solo mientras la linterna está encendida</string>
-    <string name="notif_torch_title">Linterna ENCENDIDA</string>
-    <string name="notif_torch_text">Hacé doble chop o tocá Apagar</string>
-    <string name="notif_torch_action_turn_off">Apagar</string>
 </resources>
