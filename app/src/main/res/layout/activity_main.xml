@@ -70,139 +70,156 @@
     </LinearLayout>
 
     <!-- TAB 1: CONTROL (Ultra-clean hero beam + quick pills) -->
-    <RelativeLayout
+    <ScrollView
         android:id="@+id/panelControl"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <TextView
-            android:id="@+id/btnBatteryBanner"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_alignParentTop="true"
-            android:background="@drawable/bg_button_subtle"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:minHeight="48dp"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="10dp"
-            android:text="@string/battery_exempt_hint"
-            android:textColor="@color/status_warn"
-            android:textSize="12sp"
-            android:visibility="gone" />
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="ifContentScrolls">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:gravity="center_horizontal"
             android:orientation="vertical">
 
-            <com.chopchop.app.ui.TorchBeamSliderView
-                android:id="@+id/torchBeamSlider"
-                android:layout_width="match_parent"
-                android:layout_height="260dp" />
-
             <TextView
-                android:id="@+id/txtNoTorch"
+                android:id="@+id/btnBatteryBanner"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:gravity="center"
-                android:text="@string/status_no_torch"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_button_subtle"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="10dp"
+                android:text="@string/battery_exempt_hint"
                 android:textColor="@color/status_warn"
                 android:textSize="12sp"
                 android:visibility="gone" />
 
-            <com.chopchop.app.ui.TorchPowerButton
-                android:id="@+id/btnTorchPower"
-                android:layout_width="132dp"
-                android:layout_height="132dp"
-                android:layout_marginTop="6dp" />
-        </LinearLayout>
-
-        <!-- Bottom 50/50 Quick Bar -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_alignParentBottom="true"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <RelativeLayout
-                android:id="@+id/pillChopToggle"
+            <Space
                 android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_button_subtle"
-                android:clickable="true"
-                android:focusable="true"
-                android:paddingHorizontal="14dp">
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <com.chopchop.app.ui.TorchBeamSliderView
+                    android:id="@+id/torchBeamSlider"
+                    android:layout_width="match_parent"
+                    android:layout_height="260dp" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/txtNoTorch"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_alignParentStart="true"
-                    android:layout_centerVertical="true"
-                    android:layout_toStartOf="@id/switchChopListener"
-                    android:ellipsize="end"
-                    android:labelFor="@id/switchChopListener"
-                    android:maxLines="1"
-                    android:text="@string/quick_chop"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
+                    android:text="@string/status_no_torch"
+                    android:textColor="@color/status_warn"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
 
-                <Switch
-                    android:id="@+id/switchChopListener"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:minWidth="48dp"
-                    android:minHeight="48dp"
-                    android:thumb="@drawable/bg_switch_thumb"
-                    android:track="@drawable/bg_switch_track" />
-            </RelativeLayout>
+                <com.chopchop.app.ui.TorchPowerButton
+                    android:id="@+id/btnTorchPower"
+                    android:layout_width="132dp"
+                    android:layout_height="132dp"
+                    android:layout_marginTop="6dp" />
+            </LinearLayout>
 
-            <RelativeLayout
-                android:id="@+id/pillShutoffCycle"
+            <Space
                 android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_button_subtle"
-                android:clickable="true"
-                android:focusable="true"
-                android:paddingHorizontal="14dp">
+                android:layout_height="12dp"
+                android:layout_weight="1" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_alignParentStart="true"
-                    android:layout_centerVertical="true"
-                    android:layout_toStartOf="@id/txtQuickShutoffValue"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/quick_shutoff"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+            <!-- Bottom 50/50 Quick Bar -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/txtQuickShutoffValue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:fontFeatureSettings="tnum"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </RelativeLayout>
+                <RelativeLayout
+                    android:id="@+id/pillChopToggle"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_button_subtle"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentStart="true"
+                        android:layout_centerVertical="true"
+                        android:layout_toStartOf="@id/switchChopListener"
+                        android:ellipsize="end"
+                        android:labelFor="@id/switchChopListener"
+                        android:maxLines="1"
+                        android:text="@string/quick_chop"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Switch
+                        android:id="@+id/switchChopListener"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentEnd="true"
+                        android:layout_centerVertical="true"
+                        android:minWidth="48dp"
+                        android:minHeight="48dp"
+                        android:thumb="@drawable/bg_switch_thumb"
+                        android:track="@drawable/bg_switch_track" />
+                </RelativeLayout>
+
+                <RelativeLayout
+                    android:id="@+id/pillShutoffCycle"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_button_subtle"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentStart="true"
+                        android:layout_centerVertical="true"
+                        android:layout_toStartOf="@id/txtQuickShutoffValue"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/quick_shutoff"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/txtQuickShutoffValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentEnd="true"
+                        android:layout_centerVertical="true"
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </RelativeLayout>
+            </LinearLayout>
         </LinearLayout>
-    </RelativeLayout>
+    </ScrollView>
 
     <!-- TAB 2: SETTINGS -->
     <ScrollView
