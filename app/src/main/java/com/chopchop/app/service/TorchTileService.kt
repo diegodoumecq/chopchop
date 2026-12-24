@@ -4,6 +4,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.widget.Toast
 import com.chopchop.app.R
 import com.chopchop.app.data.Prefs
 import com.chopchop.app.torch.TorchController
@@ -49,6 +50,8 @@ class TorchTileService : TileService() {
         }
         if (torchController.setTorch(!wasOn)) {
             HapticHelper.vibrateToggle(this, torchController.isTorchOn)
+        } else {
+            Toast.makeText(this, R.string.torch_toggle_failed, Toast.LENGTH_SHORT).show()
         }
         updateTile()
     }
@@ -65,7 +68,7 @@ class TorchTileService : TileService() {
         tile.label = getString(R.string.tile_label)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = if (effectiveOn && torchController.supportsBrightness) {
-                "${Prefs.getBrightnessPercent(this)}%"
+                getString(R.string.percent_format, Prefs.getBrightnessPercent(this))
             } else {
                 null
             }
