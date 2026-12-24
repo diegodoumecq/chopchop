@@ -209,12 +209,12 @@ class MainActivity : Activity() {
 
         torchBeamSlider.listener = object : TorchBeamSliderView.Listener {
             override fun onBrightnessChanged(percent: Int) {
-                Prefs.setBrightnessPercent(this@MainActivity, percent)
                 if (torchController.isTorchOn) {
                     val level = torchController.percentToStrengthLevel(percent)
-                    if (level != lastAppliedStrengthLevel) {
-                        lastAppliedStrengthLevel = level
+                    if (level != lastAppliedStrengthLevel &&
                         torchController.applyLiveBrightness(percent)
+                    ) {
+                        lastAppliedStrengthLevel = level
                     }
                 }
             }
@@ -223,9 +223,10 @@ class MainActivity : Activity() {
                 Prefs.setBrightnessPercent(this@MainActivity, percent)
                 if (torchController.isTorchOn) {
                     val level = torchController.percentToStrengthLevel(percent)
-                    if (level != lastAppliedStrengthLevel) {
-                        lastAppliedStrengthLevel = level
+                    if (level != lastAppliedStrengthLevel &&
                         torchController.applyLiveBrightness(percent)
+                    ) {
+                        lastAppliedStrengthLevel = level
                     }
                 }
                 torchController.requestTileUpdate()
