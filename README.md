@@ -7,14 +7,14 @@ Turn your Android flashlight on or off with a double karate-chop gesture, comple
 
 ## How it works
 
-Hold your phone with the screen facing sideways and chop downward twice (narrow edge first). ChopChop toggles the rear LED flashlight, even when the screen is off.
+Hold your phone with the screen facing sideways and chop downward twice (narrow edge first). ChopChop turns the rear LED flashlight on or off, even when the screen is off.
 
 The detector (`ChopDetector`) checks motion sensors at 100 Hz (linear acceleration and gyroscope, or a high-pass accelerometer fallback). It requires two full chop-and-brake strokes along the narrow edge within 850 ms, plus matching wrist rotation. Normal shakes, walking, screen taps, and wrist twists do not trigger it.
 
 ## Features
 
 - **Brightness slider:** Drag the light beam in the app to adjust brightness from `10%` to `100%` (Android 13+ devices with multi-level flash). You can also drag it while the flashlight is off to set a preset.
-- **Quick Settings tile:** Toggle the flashlight from Android Quick Settings. The tile stays in sync with the app.
+- **Quick Settings tile:** Turn the flashlight on or off from Android Quick Settings. The tile stays in sync with the app.
 - **Three power modes:**
   - **Smart** *(default)*: Sleeps while the screen is off. When you pick up the phone, it listens for 8 seconds.
   - **Screen**: Listens only while the screen or flashlight is on.

@@ -9,19 +9,19 @@
     <string name="torch_state_on">ON</string>
     <string name="torch_state_off">OFF</string>
     <string name="a11y_beam_off">Linterna apagada</string>
-    <string name="a11y_beam_off_percent">Brillo preajustado al %1$d%%, linterna apagada. Deslizá para ajustar.</string>
+    <string name="a11y_beam_off_percent">Linterna apagada, brillo preajustado al %1$d%%. Deslizá para ajustar.</string>
     <string name="a11y_beam_on">Linterna encendida</string>
-    <string name="a11y_beam_on_percent">Linterna encendida al %1$d%%. Deslizá para ajustar brillo.</string>
+    <string name="a11y_beam_on_percent">Linterna encendida al %1$d%%. Deslizá para ajustar.</string>
     <string name="a11y_power_turn_on">Encender linterna</string>
     <string name="a11y_power_turn_off">Apagar linterna</string>
 
     <string name="quick_chop">ChopChop</string>
     <string name="quick_shutoff">Apagado</string>
 
-    <string name="status_no_torch">No se detectó flash en este dispositivo</string>
-    <string name="torch_toggle_failed">No se pudo cambiar la linterna (la cámara puede estar en uso)</string>
-    <string name="service_start_failed">No se pudo iniciar el detector en segundo plano (revisá las restricciones de batería)</string>
-    <string name="settings_open_failed">No se pudo abrir la configuración del sistema</string>
+    <string name="status_no_torch">Este dispositivo no tiene flash</string>
+    <string name="torch_toggle_failed">No se pudo controlar la linterna. La cámara puede estar en uso.</string>
+    <string name="service_start_failed">No se pudo iniciar el detector de gestos. Revisá las restricciones de batería.</string>
+    <string name="settings_open_failed">No se pudo abrir la configuración del sistema.</string>
 
     <string name="section_sensitivity">Sensibilidad</string>
     <string name="percent_format">%1$d%%</string>
@@ -38,26 +38,26 @@
     <string name="power_smart">Inteligente</string>
     <string name="power_screen_on">Pantalla</string>
     <string name="power_always">Siempre</string>
-    <string name="power_desc_smart">Ahorra batería: con pantalla apagada se activa solo al mover o levantar el teléfono.</string>
-    <string name="power_desc_smart_unavailable">Tu teléfono no soporta activación al moverlo; solo funcionará con la pantalla encendida.</string>
-    <string name="power_desc_screen_on">Solo funciona con la pantalla o la linterna encendida. Consumo mínimo.</string>
-    <string name="power_desc_always">Funciona al instante incluso con la pantalla apagada. Gasta más batería.</string>
+    <string name="power_desc_smart">Ahorra batería. Con la pantalla apagada, se activa al levantar el teléfono.</string>
+    <string name="power_desc_smart_unavailable">No compatible con este dispositivo. Escucha solo con la pantalla o la linterna encendida.</string>
+    <string name="power_desc_screen_on">Escucha solo con la pantalla o la linterna encendida. Consumo mínimo de batería.</string>
+    <string name="power_desc_always">Escucha incluso con la pantalla apagada. Usa más batería.</string>
 
     <string name="section_options">Comportamiento</string>
     <string name="opt_pocket_guard">Protección de bolsillo</string>
-    <string name="opt_pocket_guard_desc">Bloquea el encendido si el sensor de proximidad está tapado</string>
+    <string name="opt_pocket_guard_desc">Mantiene la linterna apagada si el sensor de proximidad está tapado</string>
     <string name="opt_haptic">Vibración háptica</string>
-    <string name="opt_haptic_desc">Doble pulso al encender, toque corto al apagar</string>
+    <string name="opt_haptic_desc">Dos pulsos al encender, un pulso corto al apagar</string>
     <string name="opt_boot">Iniciar al encender</string>
-    <string name="opt_boot_desc">Reanuda el detector automáticamente tras reiniciar</string>
-    <string name="battery_exempt_ok">Uso de batería: Sin restricciones (OK)</string>
-    <string name="battery_exempt_hint">Uso de batería: Optimizado (tocá para poner Sin restricciones)</string>
+    <string name="opt_boot_desc">Inicia el detector de gestos al reiniciar el teléfono</string>
+    <string name="battery_exempt_ok">Uso de batería: Sin restricciones</string>
+    <string name="battery_exempt_hint">Uso de batería: Optimizado. Tocá para elegir Sin restricciones.</string>
 
-    <string name="footer_offline_format">ChopChop v%1$s • 100%% offline • Sin permisos de red</string>
+    <string name="footer_offline_format">ChopChop v%1$s • Offline • Sin permisos de red</string>
 
-    <string name="notif_listener_channel_name">Detector de chop en segundo plano</string>
-    <string name="notif_listener_channel_desc">Canal mínimo requerido por Android para el servicio en segundo plano</string>
+    <string name="notif_listener_channel_name">Detector de gesto chop</string>
+    <string name="notif_listener_channel_desc">Mantiene activa la detección del gesto en segundo plano</string>
     <string name="notif_listener_title">ChopChop activo</string>
-    <string name="notif_listener_text">Doble chop para encender/apagar la linterna</string>
+    <string name="notif_listener_text">Doble chop para encender o apagar la linterna</string>
     <string name="notif_listener_action_stop">Pausar</string>
 </resources>

@@ -9,19 +9,19 @@
     <string name="torch_state_on">ON</string>
     <string name="torch_state_off">OFF</string>
     <string name="a11y_beam_off">Flashlight off</string>
-    <string name="a11y_beam_off_percent">Brightness preset %1$d%%, flashlight off. Slide to adjust brightness.</string>
+    <string name="a11y_beam_off_percent">Flashlight off, brightness preset %1$d%%. Slide to adjust.</string>
     <string name="a11y_beam_on">Flashlight on</string>
-    <string name="a11y_beam_on_percent">Flashlight on at %1$d%%. Slide to adjust brightness.</string>
+    <string name="a11y_beam_on_percent">Flashlight on at %1$d%%. Slide to adjust.</string>
     <string name="a11y_power_turn_on">Turn on flashlight</string>
     <string name="a11y_power_turn_off">Turn off flashlight</string>
 
     <string name="quick_chop">ChopChop</string>
     <string name="quick_shutoff">Shutoff</string>
 
-    <string name="status_no_torch">No camera flash detected on this device</string>
-    <string name="torch_toggle_failed">Unable to toggle flashlight (camera may be in use)</string>
-    <string name="service_start_failed">Unable to start background listener (check battery restrictions)</string>
-    <string name="settings_open_failed">Unable to open system settings on this device</string>
+    <string name="status_no_torch">This device has no camera flash</string>
+    <string name="torch_toggle_failed">Can\'t switch flashlight. Camera may be in use.</string>
+    <string name="service_start_failed">Can\'t start gesture listener. Check battery restrictions.</string>
+    <string name="settings_open_failed">Can\'t open system settings.</string>
 
     <string name="section_sensitivity">Sensitivity</string>
     <string name="percent_format">%1$d%%</string>
@@ -38,26 +38,26 @@
     <string name="power_smart">Smart</string>
     <string name="power_screen_on">Screen</string>
     <string name="power_always">Always</string>
-    <string name="power_desc_smart">Saves battery: with screen off, wakes automatically when you pick up the phone.</string>
-    <string name="power_desc_smart_unavailable">Not supported on this device; will only listen while the screen is on.</string>
-    <string name="power_desc_screen_on">Only works while the screen or flashlight is on. Minimal battery use.</string>
-    <string name="power_desc_always">Works instantly even with the screen off. Uses more battery.</string>
+    <string name="power_desc_smart">Saves battery. With the screen off, it wakes when you pick up the phone.</string>
+    <string name="power_desc_smart_unavailable">Not supported on this device. Listens only while the screen or flashlight is on.</string>
+    <string name="power_desc_screen_on">Listens only while the screen or flashlight is on. Uses minimal battery.</string>
+    <string name="power_desc_always">Listens even with the screen off. Uses more battery.</string>
 
     <string name="section_options">Behavior</string>
     <string name="opt_pocket_guard">Pocket guard</string>
-    <string name="opt_pocket_guard_desc">Block turning on when proximity sensor is covered</string>
+    <string name="opt_pocket_guard_desc">Keep the flashlight off when the proximity sensor is covered</string>
     <string name="opt_haptic">Haptic feedback</string>
-    <string name="opt_haptic_desc">Double pulse on ON, single short click on OFF</string>
+    <string name="opt_haptic_desc">Two pulses when turning on, one short pulse when turning off</string>
     <string name="opt_boot">Start on boot</string>
-    <string name="opt_boot_desc">Resume listener automatically after phone restarts</string>
-    <string name="battery_exempt_ok">Battery usage: Unrestricted (OK for background)</string>
-    <string name="battery_exempt_hint">Battery usage: Optimized (tap to set Unrestricted)</string>
+    <string name="opt_boot_desc">Start the gesture listener after a phone restart</string>
+    <string name="battery_exempt_ok">Battery usage: Unrestricted</string>
+    <string name="battery_exempt_hint">Battery usage: Optimized. Tap to allow Unrestricted.</string>
 
-    <string name="footer_offline_format">ChopChop v%1$s • 100%% offline • Zero network permissions</string>
+    <string name="footer_offline_format">ChopChop v%1$s • Offline • No network permissions</string>
 
-    <string name="notif_listener_channel_name">Background Chop Listener</string>
-    <string name="notif_listener_channel_desc">Minimal background service channel required by Android</string>
+    <string name="notif_listener_channel_name">Chop gesture listener</string>
+    <string name="notif_listener_channel_desc">Keeps chop detection running in the background</string>
     <string name="notif_listener_title">ChopChop active</string>
-    <string name="notif_listener_text">Double-chop to toggle flashlight</string>
+    <string name="notif_listener_text">Double-chop to turn flashlight on or off</string>
     <string name="notif_listener_action_stop">Pause</string>
 </resources>
