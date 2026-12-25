@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a bug with gesture detection, flashlight, UI, or battery
+about: Report a problem with gesture detection, the flashlight, UI, or battery use
 title: "[Bug] "
 labels: bug
 ---
@@ -18,4 +18,6 @@ labels: bug
 - Android battery usage: (Unrestricted / Optimized)
 
 **What happened?**
-Steps to reproduce and what went wrong.
+1. Steps to reproduce:
+2. What you expected:
+3. What happened instead:
