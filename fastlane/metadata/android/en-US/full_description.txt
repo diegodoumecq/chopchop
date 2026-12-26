@@ -1,0 +1,16 @@
+Turn your Android rear flashlight on or off with a Motorola-style double karate-chop gesture—even with the screen off.
+
+How it works
+Hold your phone with the screen sideways and chop downward twice (narrow edge first). ChopChop reads motion sensors at 100 Hz and checks axis dominance, wrist rotation, and two full chop-and-brake strokes so normal shakes, walking, and wrist twists do not trigger it.
+
+Features
+- Brightness slider (10%–100%) on Android 13+ devices with multi-level flash, usable while off to set a preset.
+- Quick Settings tile synced with the app.
+- Three power modes: Smart (wakes for 8 seconds when picked up), Screen (screen or flashlight on), and Always (screen off via auto-renewed timed wake lock).
+- Pocket guard using the proximity sensor, auto-shutoff timer (Off, 1–30 min), distinct ON/OFF haptics, and Start on boot.
+- Fluid swipe navigation between Control and Settings with a persistent center power button.
+
+Privacy first
+- 100% offline: INTERNET and ACCESS_NETWORK_STATE are removed at build time.
+- No CAMERA or POST_NOTIFICATIONS permissions.
+- No analytics, no ads, and backups disabled.

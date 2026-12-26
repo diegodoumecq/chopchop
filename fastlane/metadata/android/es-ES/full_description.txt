@@ -1,0 +1,16 @@
+Encendé o apagá la linterna trasera de tu Android con un doble gesto chop estilo Motorola, incluso con la pantalla apagada.
+
+Cómo funciona
+Sostené el teléfono de canto (pantalla hacia un costado) y hacé dos movimientos secos hacia abajo. ChopChop lee acelerómetro lineal y giroscopio a 100 Hz para distinguir el gesto real de sacudidas comunes, caminar o girar la muñeca.
+
+Funciones
+- Control de brillo (10%–100%) en Android 13+ con flash multinivel, configurable incluso con la linterna apagada.
+- Acceso directo en Ajustes rápidos sincronizado con la app.
+- Tres modos de energía: Inteligente (se activa 8 segundos al levantar el teléfono), Pantalla (con pantalla o linterna encendida) y Siempre (pantalla apagada).
+- Protección de bolsillo por sensor de proximidad, apagado automático (No, 1–30 min), vibración háptica diferenciada e Iniciar al encender.
+- Navegación fluida deslizando entre Control y Ajustes con botón de encendido siempre accesible en el centro.
+
+Privacidad
+- 100% offline: elimina los permisos INTERNET y ACCESS_NETWORK_STATE al compilar.
+- No pide permisos de cámara ni de notificaciones.
+- Sin analíticas, sin anuncios y sin copias de seguridad en la nube.

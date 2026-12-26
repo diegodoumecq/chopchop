@@ -1,0 +1,5 @@
+Lanzamiento inicial (v1.0.0):
+- Detector de doble gesto chop con aceleración lineal y giroscopio a 100 Hz.
+- Control de brillo (Android 13+), mosaico en Ajustes rápidos y swipe fluido entre Control y Ajustes.
+- Modos Inteligente, Pantalla y Siempre, protección de bolsillo, apagado automático y vibración háptica.
+- Completamente offline, sin permisos de red, cámara ni notificaciones.

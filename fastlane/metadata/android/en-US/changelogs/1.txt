@@ -1,0 +1,5 @@
+Initial release (v1.0.0):
+- Double karate-chop detector using linear acceleration and gyroscope at 100 Hz.
+- Interactive brightness slider (Android 13+), Quick Settings tile, and fluid swipe navigation.
+- Smart, Screen, and Always power modes, Pocket guard, auto-shutoff, and haptic feedback.
+- Strictly offline with no network, camera, or notification permissions.

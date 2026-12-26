@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChopChop</string>
+    <string name="tile_label">ChopChop</string>
+
+    <string name="tab_control">Control</string>
+    <string name="tab_settings">Ajustes</string>
+
+    <string name="torch_state_on">ON</string>
+    <string name="torch_state_off">OFF</string>
+    <string name="a11y_beam_off">Linterna apagada</string>
+    <string name="a11y_beam_off_percent">Linterna apagada, brillo preajustado al %1$d%%. Deslizá para ajustar.</string>
+    <string name="a11y_beam_on">Linterna encendida</string>
+    <string name="a11y_beam_on_percent">Linterna encendida al %1$d%%. Deslizá para ajustar.</string>
+    <string name="a11y_power_turn_on">Encender linterna</string>
+    <string name="a11y_power_turn_off">Apagar linterna</string>
+
+    <string name="quick_chop">ChopChop</string>
+    <string name="quick_shutoff">Apagado</string>
+
+    <string name="status_no_torch">Este dispositivo no tiene flash</string>
+    <string name="torch_toggle_failed">No se pudo controlar la linterna. La cámara puede estar en uso.</string>
+    <string name="service_start_failed">No se pudo iniciar el detector de gestos. Revisá las restricciones de batería.</string>
+    <string name="settings_open_failed">No se pudo abrir la configuración del sistema.</string>
+
+    <string name="section_sensitivity">Sensibilidad</string>
+    <string name="percent_format">%1$d%%</string>
+
+    <string name="section_auto_shutoff">Apagado automático</string>
+    <string name="shutoff_off">No</string>
+    <string name="shutoff_minutes_format">%1$d min</string>
+    <string name="symbol_minus">−</string>
+    <string name="symbol_plus">+</string>
+    <string name="a11y_shutoff_decrease">Reducir tiempo de apagado automático</string>
+    <string name="a11y_shutoff_increase">Aumentar tiempo de apagado automático</string>
+
+    <string name="section_power">Modo de energía</string>
+    <string name="power_smart">Inteligente</string>
+    <string name="power_screen_on">Pantalla</string>
+    <string name="power_always">Siempre</string>
+    <string name="power_desc_smart">Ahorra batería. Con la pantalla apagada, se activa al levantar el teléfono.</string>
+    <string name="power_desc_smart_unavailable">No compatible con este dispositivo. Escucha solo con la pantalla o la linterna encendida.</string>
+    <string name="power_desc_screen_on">Escucha solo con la pantalla o la linterna encendida. Consumo mínimo de batería.</string>
+    <string name="power_desc_always">Escucha incluso con la pantalla apagada. Usa más batería.</string>
+
+    <string name="section_options">Comportamiento</string>
+    <string name="opt_pocket_guard">Protección de bolsillo</string>
+    <string name="opt_pocket_guard_desc">Evita encenderla si el sensor de proximidad está tapado</string>
+    <string name="opt_haptic">Vibración háptica</string>
+    <string name="opt_haptic_desc">Dos pulsos al encender, uno corto al apagar</string>
+    <string name="opt_boot">Iniciar al encender</string>
+    <string name="opt_boot_desc">Reactiva el detector al reiniciar el teléfono</string>
+    <string name="battery_exempt_ok">Uso de batería: Sin restricciones</string>
+    <string name="battery_exempt_hint">Uso de batería: Optimizado. Tocá para elegir Sin restricciones.</string>
+
+    <string name="notif_listener_channel_name">Detector de gesto chop</string>
+    <string name="notif_listener_channel_desc">Mantiene activa la detección del gesto en segundo plano</string>
+    <string name="notif_listener_title">ChopChop activo</string>
+    <string name="notif_listener_text">Doble chop para encender o apagar la linterna</string>
+    <string name="notif_listener_action_stop">Pausar</string>
+</resources>

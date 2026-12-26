@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChopChop</string>
+    <string name="tile_label">ChopChop</string>
+
+    <string name="tab_control">Control</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="torch_state_on">ON</string>
+    <string name="torch_state_off">OFF</string>
+    <string name="a11y_beam_off">Flashlight off</string>
+    <string name="a11y_beam_off_percent">Flashlight off, brightness preset %1$d%%. Slide to adjust.</string>
+    <string name="a11y_beam_on">Flashlight on</string>
+    <string name="a11y_beam_on_percent">Flashlight on at %1$d%%. Slide to adjust.</string>
+    <string name="a11y_power_turn_on">Turn on flashlight</string>
+    <string name="a11y_power_turn_off">Turn off flashlight</string>
+
+    <string name="quick_chop">ChopChop</string>
+    <string name="quick_shutoff">Shutoff</string>
+
+    <string name="status_no_torch">This device has no camera flash</string>
+    <string name="torch_toggle_failed">Can\'t switch flashlight. Camera may be in use.</string>
+    <string name="service_start_failed">Can\'t start gesture listener. Check battery restrictions.</string>
+    <string name="settings_open_failed">Can\'t open system settings.</string>
+
+    <string name="section_sensitivity">Sensitivity</string>
+    <string name="percent_format">%1$d%%</string>
+
+    <string name="section_auto_shutoff">Auto-shutoff</string>
+    <string name="shutoff_off">Off</string>
+    <string name="shutoff_minutes_format">%1$d min</string>
+    <string name="symbol_minus">−</string>
+    <string name="symbol_plus">+</string>
+    <string name="a11y_shutoff_decrease">Decrease auto-shutoff time</string>
+    <string name="a11y_shutoff_increase">Increase auto-shutoff time</string>
+
+    <string name="section_power">Power mode</string>
+    <string name="power_smart">Smart</string>
+    <string name="power_screen_on">Screen</string>
+    <string name="power_always">Always</string>
+    <string name="power_desc_smart">Saves battery. With the screen off, it wakes when you pick up the phone.</string>
+    <string name="power_desc_smart_unavailable">Not supported on this device. Listens only while the screen or flashlight is on.</string>
+    <string name="power_desc_screen_on">Listens only while the screen or flashlight is on. Uses minimal battery.</string>
+    <string name="power_desc_always">Listens even with the screen off. Uses more battery.</string>
+
+    <string name="section_options">Behavior</string>
+    <string name="opt_pocket_guard">Pocket guard</string>
+    <string name="opt_pocket_guard_desc">Keeps flashlight off when proximity sensor is covered</string>
+    <string name="opt_haptic">Haptic feedback</string>
+    <string name="opt_haptic_desc">Two pulses on, one short pulse off</string>
+    <string name="opt_boot">Start on boot</string>
+    <string name="opt_boot_desc">Restarts gesture detection after phone reboots</string>
+    <string name="battery_exempt_ok">Battery usage: Unrestricted</string>
+    <string name="battery_exempt_hint">Battery usage: Optimized. Tap to allow Unrestricted.</string>
+
+    <string name="version_format" translatable="false">v%1$s</string>
+
+    <string name="notif_listener_channel_name">Chop gesture listener</string>
+    <string name="notif_listener_channel_desc">Keeps chop detection running in the background</string>
+    <string name="notif_listener_title">ChopChop active</string>
+    <string name="notif_listener_text">Double-chop to turn flashlight on or off</string>
+    <string name="notif_listener_action_stop">Pause</string>
+</resources>
